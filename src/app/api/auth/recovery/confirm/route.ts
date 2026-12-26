@@ -3,6 +3,7 @@ import { getAdminAuth } from '@/lib/firebase/admin';
 import { recoveryConfirmSchema } from '@/lib/validation/schemas';
 import { writeAuditLog } from '@/server/audit/logger';
 import { consumeRecoveryToken } from '@/server/auth/otp';
+import { invalidateSessionCache } from '@/server/auth/session';
 import {
   errorResponse,
   getClientIp,
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
     const auth = getAdminAuth();
     await auth.updateUser(uid, { password: parsed.newPassword });
     await auth.revokeRefreshTokens(uid);
+    invalidateSessionCache(uid);
 
     await writeAuditLog({
       actorUid: uid,

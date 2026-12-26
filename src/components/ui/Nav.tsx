@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Bell, LayoutGrid, Search, User } from 'lucide-react';
@@ -17,15 +17,42 @@ export function Nav() {
   const pathname = usePathname();
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!pendingHref) return;
+    const t = setTimeout(() => setPendingHref(null), 6000);
+    return () => clearTimeout(t);
+  }, [pendingHref]);
+
+  function handleNavClick(href: string) {
+    if (href !== pathname) setPendingHref(href);
+  }
 
   function onSearch(e: FormEvent) {
     e.preventDefault();
     const q = searchTerm.trim();
-    router.push(q ? `/explore?q=${encodeURIComponent(q)}` : '/explore');
+    const target = q ? `/explore?q=${encodeURIComponent(q)}` : '/explore';
+    if (pathname !== '/explore') setPendingHref('/explore');
+    router.push(target);
   }
+
+  const effectivePath = pendingHref ?? pathname;
 
   return (
     <header className="sticky top-0 z-40 border-b border-navy/[0.05] bg-paper/85 backdrop-blur-md">
+      {pendingHref && (
+        <div
+          aria-hidden="true"
+          className="h-0.5 w-full overflow-hidden bg-amber-100"
+        >
+          <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-amber-400" />
+        </div>
+      )}
       <nav
         aria-label="Primary navigation"
         className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"
@@ -33,6 +60,8 @@ export function Nav() {
         {/* Brand mark */}
         <Link
           href="/"
+          prefetch={true}
+          onClick={() => handleNavClick('/')}
           className="inline-flex items-center gap-2 font-display text-lg font-extrabold tracking-tight text-navy"
         >
           <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-navy text-white shadow-sm">
@@ -48,12 +77,14 @@ export function Nav() {
           {NAV_LINKS.map((link) => {
             const active =
               link.href === '/'
-                ? pathname === '/'
-                : pathname === link.href || pathname.startsWith(`${link.href}/`);
+                ? effectivePath === '/'
+                : effectivePath === link.href || effectivePath.startsWith(`${link.href}/`);
             return (
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={true}
+                onClick={() => handleNavClick(link.href)}
                 className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
                   active
                     ? 'bg-navy text-white shadow-sm'
@@ -85,6 +116,8 @@ export function Nav() {
 
           <Link
             href="/notifications"
+            prefetch={true}
+            onClick={() => handleNavClick('/notifications')}
             aria-label="Notification Centre"
             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-navy/[0.06] bg-white text-slate-600 shadow-pill transition hover:border-amber-500/40 hover:text-amber-600"
           >
@@ -93,6 +126,8 @@ export function Nav() {
 
           <Link
             href="/login/student"
+            prefetch={true}
+            onClick={() => handleNavClick('/login/student')}
             aria-label="Account and Login"
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-navy/[0.06] bg-white px-3 text-xs font-semibold text-navy shadow-pill transition hover:border-amber-500/40"
           >

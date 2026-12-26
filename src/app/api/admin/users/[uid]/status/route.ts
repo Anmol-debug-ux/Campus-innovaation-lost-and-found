@@ -1,7 +1,7 @@
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { adminUserStatusSchema } from '@/lib/validation/schemas';
 import { writeAuditLog } from '@/server/audit/logger';
-import { requireAdminPermission } from '@/server/auth/session';
+import { invalidateSessionCache, requireAdminPermission } from '@/server/auth/session';
 import {
   errorResponse,
   getClientIp,
@@ -43,6 +43,7 @@ export async function PATCH(
     if (disabled) {
       await auth.revokeRefreshTokens(uid);
     }
+    invalidateSessionCache(uid);
 
     const now = new Date().toISOString();
     await userRef.update({ accountStatus: parsed.status, updatedAt: now });
