@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import jsQR from 'jsqr';
-import { Camera, CheckCircle2, QrCode, ShieldCheck, XCircle } from 'lucide-react';
+import { Camera, CheckCircle2, ImageUp, QrCode, ShieldCheck, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui';
 
 interface ScanPreview {
@@ -83,9 +83,14 @@ export function QrScannerClient() {
   const startCamera = useCallback(async () => {
     setError(null);
     setStatusMsg(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('This browser does not support live camera access. Use "Scan from Photo" or paste the token below.');
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' } },
+        audio: false,
       });
       streamRef.current = stream;
       setScanning(true);
@@ -117,11 +122,53 @@ export function QrScannerClient() {
         rafRef.current = requestAnimationFrame(tick);
       };
       rafRef.current = requestAnimationFrame(tick);
-    } catch {
-      setError('Camera permission denied or unavailable. You can paste the handover token below.');
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setError(
+          'Camera permission is blocked in browser settings. Allow camera access for this site (or use "Scan from Photo" / paste the token below).'
+        );
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setError('No camera detected on this device. Use "Scan from Photo" or paste the token below.');
+      } else {
+        setError('Unable to open camera. Try "Scan from Photo" or paste the handover token below.');
+      }
       setScanning(false);
     }
   }, [stopCamera, validateToken]);
+
+  async function onQrImageFile(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setStatusMsg(null);
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Could not read image.'));
+        el.src = url;
+      });
+      const scale = Math.min(1, 1280 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const decoded = jsQR(imgData.data, imgData.width, imgData.height);
+      if (!decoded?.data) {
+        setError('No readable QR code found in that image. Try a clearer photo or paste the token.');
+        return;
+      }
+      await validateToken(decoded.data);
+    } catch {
+      setError('Could not scan QR from the selected image.');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
 
   async function onManualSubmit(e: FormEvent) {
     e.preventDefault();
@@ -161,7 +208,7 @@ export function QrScannerClient() {
   }
 
   return (
-    <div className="wrap max-w-2xl space-y-6">
+    <div className="wrap max-w-2xl space-y-6 pb-12 pt-6">
       <div className="bento flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700">
@@ -184,15 +231,30 @@ export function QrScannerClient() {
         <div className="bento space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-base font-semibold text-navy">Device camera</h2>
-            {!scanning ? (
-              <button type="button" onClick={startCamera} className="btn-accent text-xs">
-                <Camera size={14} /> Open Camera Scanner
-              </button>
-            ) : (
-              <button type="button" onClick={stopCamera} className="btn-secondary text-xs">
-                Stop Camera
-              </button>
-            )}
+            <div className="flex flex-wrap gap-2">
+              {!scanning ? (
+                <button type="button" onClick={startCamera} className="btn-accent text-xs">
+                  <Camera size={14} /> Open Camera Scanner
+                </button>
+              ) : (
+                <button type="button" onClick={stopCamera} className="btn-secondary text-xs">
+                  Stop Camera
+                </button>
+              )}
+              <label className="btn-secondary cursor-pointer text-xs">
+                <ImageUp size={14} /> Scan from Photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  onChange={(e) => {
+                    void onQrImageFile(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
           </div>
 
           <div className={`relative overflow-hidden rounded-3xl border border-navy/10 bg-navy ${scanning ? 'block' : 'hidden'}`}>
