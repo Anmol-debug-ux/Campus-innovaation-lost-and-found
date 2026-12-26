@@ -5,7 +5,6 @@ import { UserPlus, ShieldCheck, ShieldOff, KeyRound } from 'lucide-react';
 import { AdminAnalyticsPanel, type AnalyticsApiData } from '@/components/admin/AdminAnalyticsPanel';
 import { Badge } from '@/components/ui';
 import { PasswordInput } from '@/components/ui/PasswordInput';
-import { DEFAULT_CAMPUS_LOCATIONS } from '@/config/campus';
 import { ALL_ADMIN_PERMISSIONS } from '@/config/constants';
 import type { AdminPermission, AuditLogEntry } from '@/types';
 
@@ -70,12 +69,6 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
     selected: AdminPermission[];
   } | null>(null);
 
-  // Handover scheduler modal state on claim approval
-  const [handoverTarget, setHandoverTarget] = useState<{
-    claimId: string;
-    deskId: string;
-    note: string;
-  } | null>(null);
   const [issuedCodeBanner, setIssuedCodeBanner] = useState<string | null>(null);
 
   // Moderation/review note input map
@@ -228,37 +221,6 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
     if (res) setPermTarget(null);
   }
 
-  async function handleApproveClaimWithHandover() {
-    if (!handoverTarget) return;
-    const desk =
-      DEFAULT_CAMPUS_LOCATIONS.find((l) => l.id === handoverTarget.deskId) ??
-      DEFAULT_CAMPUS_LOCATIONS[0]!;
-    const start = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
-    const end = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
-
-    const data = await runRequest(
-      `/api/admin/claims/${handoverTarget.claimId}/decision`,
-      'POST',
-      {
-        decision: 'approve',
-        note: handoverTarget.note || undefined,
-        handover: {
-          meetingSpotLabel: desk.name,
-          meetingGeo: desk.center,
-          scheduledWindowStart: start,
-          scheduledWindowEnd: end,
-        },
-      },
-      'Approve claim & schedule handover'
-    );
-    if (data && typeof data.handoverCode === 'string') {
-      setIssuedCodeBanner(
-        `One-time 6-digit handover code for claim ${handoverTarget.claimId}: ${data.handoverCode} (share safely with claimant & custodian — shown once).`
-      );
-    }
-    setHandoverTarget(null);
-  }
-
   const tabs: Array<{ id: ConsoleTab; label: string }> = [
     { id: 'users', label: 'Members & Users' },
     { id: 'registrations', label: 'Registration Requests' },
@@ -303,8 +265,6 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
       setRemindersBusy(false);
     }
   }
-
-  const staffedDesks = DEFAULT_CAMPUS_LOCATIONS.filter((l) => l.isStaffedHandoverSpot);
 
   return (
     <div className="space-y-5">
@@ -482,48 +442,6 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               Save Admin Privileges
             </button>
             <button type="button" className="btn-secondary text-xs" onClick={() => setPermTarget(null)}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Handover desk scheduling dialog on claim approval */}
-      {handoverTarget && (
-        <div className="space-y-3 rounded-xl border border-blue/30 bg-blue/5 p-5">
-          <h3 className="font-display text-lg font-extrabold text-navy">
-            Approve Claim & Schedule Staffed Handover
-          </h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-semibold">
-              Staffed Campus Handover Desk
-              <select
-                className="field mt-1"
-                value={handoverTarget.deskId}
-                onChange={(e) => setHandoverTarget({ ...handoverTarget, deskId: e.target.value })}
-              >
-                {staffedDesks.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-xs font-semibold">
-              Review note (optional)
-              <input
-                className="field mt-1"
-                value={handoverTarget.note}
-                onChange={(e) => setHandoverTarget({ ...handoverTarget, note: e.target.value })}
-                placeholder="Ownership verified via unique mark"
-              />
-            </label>
-          </div>
-          <div className="flex gap-2">
-            <button type="button" className="btn text-xs" onClick={handleApproveClaimWithHandover}>
-              Confirm Approval & Generate 6-Digit Code
-            </button>
-            <button type="button" className="btn-secondary text-xs" onClick={() => setHandoverTarget(null)}>
               Cancel
             </button>
           </div>
@@ -959,14 +877,15 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                         type="button"
                         className="btn py-1 text-xs"
                         onClick={() =>
-                          setHandoverTarget({
-                            claimId: id,
-                            deskId: staffedDesks[0]?.id ?? 'main-gate',
-                            note: noteVal,
-                          })
+                          runRequest(
+                            `/api/admin/claims/${id}/decision`,
+                            'POST',
+                            { decision: 'approve', note: noteVal || undefined },
+                            'Approve claim for QR handover'
+                          )
                         }
                       >
-                        Approve & Handover
+                        Approve for QR Handover
                       </button>
                       <button
                         type="button"
