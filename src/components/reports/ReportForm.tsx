@@ -42,11 +42,17 @@ export function ReportForm({ kind }: { kind: ItemKind }) {
       const body = (await res.json()) as {
         ok: boolean;
         data?: { item: { id: string } };
-        error?: { message?: string };
+        error?: { message?: string; details?: Record<string, string[]> };
       };
       if (!res.ok || !body.ok) {
+        const detailText = body.error?.details
+          ? Object.entries(body.error.details)
+              .flatMap(([field, msgs]) => msgs.map((m) => `${field}: ${m}`))
+              .join(' ')
+          : '';
         setErrorMsg(
-          body.error?.message ||
+          detailText ||
+            body.error?.message ||
             'Unable to submit report. Make sure you are signed in and verified.'
         );
         return;
