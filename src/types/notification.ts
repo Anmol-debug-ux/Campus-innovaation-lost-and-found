@@ -1,14 +1,21 @@
 import type { TimestampISO } from './common';
 
 export type NotificationType =
+  | 'item_submitted_admin'
   | 'item_approved'
   | 'item_rejected'
   | 'match_suggested'
   | 'claim_received'
   | 'claim_status_updated'
   | 'claim_message'
+  | 'verification_passed'
+  | 'verification_failed'
+  | 'manual_review_required'
+  | 'qr_generated'
   | 'handover_scheduled'
   | 'handover_confirmed'
+  | 'item_returned'
+  | 'reminder'
   | 'registration_reviewed'
   | 'security_alert'
   | 'abuse_update';

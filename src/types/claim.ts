@@ -29,6 +29,17 @@ export interface SuspiciousClaimSignal {
   summary: string;
 }
 
+export type ClaimWorkflowStatus =
+  | 'PENDING_VERIFICATION'
+  | 'VERIFICATION_FAILED'
+  | 'VERIFICATION_PASSED'
+  | 'PENDING_ADMIN_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'READY_FOR_HANDOVER'
+  | 'RETURNED'
+  | 'CANCELLED';
+
 export interface ClaimRequest extends AuditMetadata {
   id: string;
   itemId: string;
@@ -38,6 +49,12 @@ export interface ClaimRequest extends AuditMetadata {
   answers: OwnershipAnswer[];
   evidencePaths: string[];
   status: ClaimStatus;
+  workflowStatus?: ClaimWorkflowStatus;
+  verificationPassed?: boolean;
+  verificationAttemptsUsed?: number;
+  verificationVersion?: number;
+  needsManualReviewReason?: string | null;
+  returnedAt?: TimestampISO | null;
   suspicionScore: number; // 0-100
   suspicionSignals: SuspiciousClaimSignal[];
   reviewedByUid: string | null;
@@ -49,6 +66,7 @@ export interface ClaimSummaryForParticipant {
   id: string;
   itemId: string;
   status: ClaimStatus;
+  workflowStatus?: ClaimWorkflowStatus;
   createdAt: TimestampISO;
   updatedAt: TimestampISO;
 }
