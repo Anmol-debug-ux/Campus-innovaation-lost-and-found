@@ -1,6 +1,6 @@
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { writeAuditLog } from '@/server/audit/logger';
-import { requireAdminPermission } from '@/server/auth/session';
+import { invalidateSessionCache, requireAdminPermission } from '@/server/auth/session';
 import {
   errorResponse,
   getClientIp,
@@ -38,6 +38,7 @@ export async function DELETE(
     const auth = getAdminAuth();
     await auth.updateUser(uid, { disabled: true });
     await auth.revokeRefreshTokens(uid);
+    invalidateSessionCache(uid);
 
     const now = new Date().toISOString();
     await userRef.update({ accountStatus: 'deleted', updatedAt: now });

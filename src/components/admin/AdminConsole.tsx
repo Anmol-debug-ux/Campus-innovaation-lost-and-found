@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { UserPlus, ShieldCheck, ShieldOff, KeyRound } from 'lucide-react';
 import { AdminAnalyticsPanel, type AnalyticsApiData } from '@/components/admin/AdminAnalyticsPanel';
 import { Badge } from '@/components/ui';
@@ -74,8 +74,29 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   // Moderation/review note input map
   const [notes, setNotes] = useState<Record<string, string>>({});
 
-  const loadTab = useCallback(async (nextTab: ConsoleTab, status: string) => {
-    setLoading(true);
+  // Stale-while-revalidate client cache so switching tabs renders instantly.
+  const tabCacheRef = useRef<
+    Map<
+      string,
+      {
+        rows?: Array<Record<string, unknown>>;
+        auditLogs?: AuditLogEntry[];
+        analytics?: AnalyticsApiData | null;
+      }
+    >
+  >(new Map());
+
+  const loadTab = useCallback(async (nextTab: ConsoleTab, status: string, options?: { silent?: boolean }) => {
+    const cacheKey = `${nextTab}::${status}`;
+    const cached = tabCacheRef.current.get(cacheKey);
+    if (cached && !options?.silent) {
+      if (nextTab === 'analytics') setAnalytics(cached.analytics ?? null);
+      else if (nextTab === 'audit') setAuditLogs(cached.auditLogs ?? []);
+      else setRows(cached.rows ?? []);
+      setLoading(false);
+    } else if (!options?.silent) {
+      setLoading(true);
+    }
     setError(null);
     const endpointMap: Record<Exclude<ConsoleTab, 'audit' | 'analytics'>, string> = {
       items: `/api/admin/items/queue?status=${encodeURIComponent(status || 'pending_review')}`,
@@ -95,10 +116,11 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           error?: { message?: string; details?: Record<string, string[]> };
         };
         if (!res.ok || !body.ok || !body.data) {
-          setAnalytics(null);
+          if (!cached) setAnalytics(null);
           setError(formatApiError(body.error, 'Unable to load analytics.'));
           return;
         }
+        tabCacheRef.current.set(cacheKey, { analytics: body.data });
         setAnalytics(body.data);
         return;
       }
@@ -111,24 +133,28 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           error?: { message?: string };
         };
         if (!res.ok || !body.ok) {
-          setAuditLogs([]);
+          if (!cached) setAuditLogs([]);
           setError(formatApiError(body.error, 'Unable to load audit logs.'));
           return;
         }
-        setAuditLogs(body.data ?? []);
+        const logs = body.data ?? [];
+        tabCacheRef.current.set(cacheKey, { auditLogs: logs });
+        setAuditLogs(logs);
         return;
       }
 
       const res = await fetch(endpointMap[nextTab]);
       const body = (await res.json()) as ApiListResponse;
       if (!res.ok || !body.ok) {
-        setRows([]);
+        if (!cached) setRows([]);
         setError(formatApiError(body.error, 'Unable to load queue.'));
         return;
       }
-      setRows(body.data ?? []);
+      const nextRows = body.data ?? [];
+      tabCacheRef.current.set(cacheKey, { rows: nextRows });
+      setRows(nextRows);
     } catch {
-      setError('Network error while loading admin panel.');
+      if (!cached) setError('Network error while loading admin panel.');
     } finally {
       setLoading(false);
     }
@@ -162,7 +188,8 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
         return null;
       }
       setMessage(`${label} succeeded.`);
-      void loadTab(tab, statusFilter);
+      tabCacheRef.current.clear();
+      void loadTab(tab, statusFilter, { silent: true });
       return body.data ?? {};
     } catch {
       setError(`Network error during ${label}.`);

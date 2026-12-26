@@ -1,6 +1,6 @@
 import { getAdminAuth } from '@/lib/firebase/admin';
 import { writeAuditLog } from '@/server/audit/logger';
-import { clearSessionCookie, getOptionalSession } from '@/server/auth/session';
+import { clearSessionCookie, getOptionalSession, invalidateSessionCache } from '@/server/auth/session';
 import {
   errorResponse,
   getClientIp,
@@ -25,6 +25,7 @@ export async function POST(request: Request) {
 
     if (session && allDevices) {
       await getAdminAuth().revokeRefreshTokens(session.uid);
+      invalidateSessionCache(session.uid);
       await writeAuditLog({
         actorUid: session.uid,
         actorRole: session.role,

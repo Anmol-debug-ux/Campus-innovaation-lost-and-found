@@ -14,7 +14,7 @@ import { isAdminReady } from '@/lib/firebase/admin';
 import { createFirestoreItemRepository } from '@/lib/firebase/repositories';
 import { ITEM_CATEGORIES, type PublicItemReport } from '@/types';
 
-export const revalidate = 20;
+export const revalidate = 30;
 
 async function loadOverviewItems(): Promise<PublicItemReport[]> {
   if (!isAdminReady()) return [];
