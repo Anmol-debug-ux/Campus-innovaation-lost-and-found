@@ -22,6 +22,8 @@ export default function RegisterPage() {
   function normalizePhoneInput(raw: string): string {
     const trimmed = raw.trim().replace(/[\s-]/g, '');
     if (/^\d{10}$/.test(trimmed)) return `+91${trimmed}`;
+    if (/^0\d{10}$/.test(trimmed)) return `+91${trimmed.slice(1)}`;
+    if (/^91\d{10}$/.test(trimmed)) return `+${trimmed}`;
     return trimmed;
   }
 

@@ -12,7 +12,29 @@ type ConsoleTab = 'items' | 'claims' | 'registrations' | 'users' | 'abuse' | 'au
 interface ApiListResponse {
   ok: boolean;
   data?: Array<Record<string, unknown>>;
-  error?: { message?: string };
+  error?: { message?: string; details?: Record<string, string[]> };
+}
+
+function formatApiError(
+  error?: { message?: string; details?: Record<string, string[]> },
+  fallback = 'Request failed.'
+): string {
+  if (error?.details) {
+    const joined = Object.entries(error.details)
+      .flatMap(([field, msgs]) => msgs.map((m) => `${field}: ${m}`))
+      .join(' ');
+    if (joined) return joined;
+  }
+  return error?.message || fallback;
+}
+
+function normalizePhoneInput(raw: string): string {
+  const cleaned = raw.trim().replace(/[\s-]/g, '');
+  if (!cleaned) return '';
+  if (/^\d{10}$/.test(cleaned)) return `+91${cleaned}`;
+  if (/^0\d{10}$/.test(cleaned)) return `+91${cleaned.slice(1)}`;
+  if (/^91\d{10}$/.test(cleaned)) return `+${cleaned}`;
+  return cleaned;
 }
 
 export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
@@ -68,7 +90,7 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
         };
         if (!res.ok || !body.ok) {
           setAuditLogs([]);
-          setError(body.error?.message || 'Unable to load audit logs.');
+          setError(formatApiError(body.error, 'Unable to load audit logs.'));
           return;
         }
         setAuditLogs(body.data ?? []);
@@ -79,7 +101,7 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
       const body = (await res.json()) as ApiListResponse;
       if (!res.ok || !body.ok) {
         setRows([]);
-        setError(body.error?.message || 'Unable to load queue.');
+        setError(formatApiError(body.error, 'Unable to load queue.'));
         return;
       }
       setRows(body.data ?? []);
@@ -111,10 +133,10 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
       const body = (await res.json()) as {
         ok: boolean;
         data?: Record<string, unknown>;
-        error?: { message?: string };
+        error?: { message?: string; details?: Record<string, string[]> };
       };
       if (!res.ok || !body.ok) {
-        setError(body.error?.message || `${label} failed.`);
+        setError(formatApiError(body.error, `${label} failed.`));
         return null;
       }
       setMessage(`${label} succeeded.`);
@@ -131,8 +153,9 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
     setMemberBusy(true);
     setError(null);
     setMessage(null);
-    const fd = new FormData(e.currentTarget);
-    const phone = String(fd.get('phoneE164') ?? '').trim();
+    const formEl = e.currentTarget;
+    const fd = new FormData(formEl);
+    const phone = normalizePhoneInput(String(fd.get('phoneE164') ?? ''));
     const pwd = String(fd.get('temporaryPassword') ?? '').trim();
 
     const payload: Record<string, unknown> = {
@@ -145,7 +168,6 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
       ...(pwd ? { temporaryPassword: pwd } : {}),
     };
 
-    const formEl = e.currentTarget;
     const result = await runRequest('/api/admin/students', 'POST', payload, 'Add member');
     if (result) {
       formEl.reset();
@@ -315,8 +337,12 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               />
             </label>
             <label className="block text-xs font-semibold">
-              Phone E.164 (optional)
-              <input name="phoneE164" className="field mt-1" placeholder="+919876543210" />
+              Phone number (optional)
+              <input
+                name="phoneE164"
+                className="field mt-1"
+                placeholder="9876543210 or +919876543210"
+              />
             </label>
             <label className="block text-xs font-semibold">
               Initial password (optional)
