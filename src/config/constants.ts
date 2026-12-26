@@ -48,17 +48,17 @@ export const MAX_PAGE_SIZE = 50;
 export const DEFAULT_PAGE_SIZE = 20;
 
 export const RATE_LIMIT_POLICIES = {
-  studentLoginIp: { max: 5, windowSeconds: 60 },
-  studentLoginRoll: { max: 5, windowSeconds: 15 * 60 },
-  registerIp: { max: 3, windowSeconds: 60 * 60 },
-  sessionCreateIp: { max: 10, windowSeconds: 60 },
-  otpSendUser: { max: 3, windowSeconds: 15 * 60 },
-  otpVerifyUser: { max: 5, windowSeconds: 15 * 60 },
-  recoveryRequestIp: { max: 3, windowSeconds: 60 * 60 },
-  recoveryConfirmIp: { max: 5, windowSeconds: 15 * 60 },
+  studentLoginIp: { max: 30, windowSeconds: 60 },
+  studentLoginRoll: { max: 15, windowSeconds: 2 * 60 },
+  registerIp: { max: 20, windowSeconds: 60 * 60 },
+  sessionCreateIp: { max: 30, windowSeconds: 60 },
+  otpSendUser: { max: 5, windowSeconds: 10 * 60 },
+  otpVerifyUser: { max: 10, windowSeconds: 10 * 60 },
+  recoveryRequestIp: { max: 10, windowSeconds: 15 * 60 },
+  recoveryConfirmIp: { max: 10, windowSeconds: 15 * 60 },
   logoutUser: { max: 30, windowSeconds: 60 },
-  abuseReportUser: { max: 5, windowSeconds: 60 * 60 },
-  uploadPrepareUser: { max: 20, windowSeconds: 60 * 60 },
+  abuseReportUser: { max: 10, windowSeconds: 60 * 60 },
+  uploadPrepareUser: { max: 30, windowSeconds: 60 * 60 },
 } as const;
 
 export const ROLE_LABELS: Record<UserRole, string> = {

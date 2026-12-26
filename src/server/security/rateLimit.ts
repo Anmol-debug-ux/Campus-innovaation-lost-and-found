@@ -155,3 +155,14 @@ export async function enforceRateLimit(
     );
   }
 }
+
+/**
+ * Clears a rate-limit bucket (e.g., on successful login) so legitimate repeated logins never lock out.
+ */
+export async function resetRateLimit(scope: string, identifier: string): Promise<void> {
+  const key = makeBucketKey(scope, identifier);
+  memoryBuckets.delete(key);
+  if (isAdminReady()) {
+    await getAdminDb().collection('rateLimits').doc(key).delete().catch(() => undefined);
+  }
+}

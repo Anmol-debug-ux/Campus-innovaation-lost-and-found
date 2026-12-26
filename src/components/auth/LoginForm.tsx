@@ -88,12 +88,13 @@ export function LoginForm({
           return;
         }
 
+        // Do not block navigation on client-side custom-token sync; the HTTP-only session cookie is already set.
         const clientAuth = getFirebaseClientAuth();
         if (clientAuth && body.data?.customToken) {
-          await signInWithCustomToken(clientAuth, body.data.customToken).catch(() => undefined);
+          void signInWithCustomToken(clientAuth, body.data.customToken).catch(() => undefined);
         }
 
-        router.push(safeNext);
+        router.replace(safeNext);
         router.refresh();
         return;
       }
@@ -134,7 +135,7 @@ export function LoginForm({
   }
 
   return (
-    <div className="wrap max-w-md space-y-5 py-12">
+    <div className="wrap max-w-md space-y-5 pb-12 pt-6 sm:pt-8">
       <div className="space-y-3 text-center">
         <h1 className="font-display text-3xl font-light text-navy sm:text-4xl">{cfg.title}</h1>
         <nav aria-label="Switch login role" className="mx-auto inline-flex flex-wrap justify-center gap-1 rounded-full border border-navy/[0.06] bg-white p-1 shadow-pill text-xs">
