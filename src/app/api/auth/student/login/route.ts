@@ -18,7 +18,7 @@ import {
 } from '@/server/security/apiResponse';
 import { enforceSameOrigin } from '@/server/security/csrf';
 import { AppError } from '@/server/security/errors';
-import { enforceRateLimit } from '@/server/security/rateLimit';
+import { enforceRateLimit, resetRateLimit } from '@/server/security/rateLimit';
 import { hashRollNumber, validateRollNumber } from '@/server/security/rollNumber';
 import type { StudentLoginResult } from '@/types';
 
@@ -28,18 +28,23 @@ export async function POST(request: Request) {
 
   try {
     enforceSameOrigin(request);
-    await verifyAppCheckIfEnabled(request);
-    await enforceRateLimit('student_login_ip', ip, RATE_LIMIT_POLICIES.studentLoginIp);
+    const [, rawBody] = await Promise.all([
+      verifyAppCheckIfEnabled(request),
+      request.json(),
+    ]);
 
-    const rawBody = await request.json();
     const parsed = studentLoginSchema.parse(rawBody);
     const normalizedRoll = validateRollNumber(parsed.rollNumber);
     const rollHmac = hashRollNumber(normalizedRoll);
 
-    await enforceRateLimit('student_login_roll', rollHmac, RATE_LIMIT_POLICIES.studentLoginRoll);
-
     const db = getAdminDb();
-    const dirSnap = await db.collection('rollNumberDirectory').doc(rollHmac).get();
+
+    // Run rate-limit checks and directory lookup in parallel for low latency.
+    const [, , dirSnap] = await Promise.all([
+      enforceRateLimit('student_login_ip', ip, RATE_LIMIT_POLICIES.studentLoginIp),
+      enforceRateLimit('student_login_roll', rollHmac, RATE_LIMIT_POLICIES.studentLoginRoll),
+      db.collection('rollNumberDirectory').doc(rollHmac).get(),
+    ]);
 
     // Generic error to prevent roll-number enumeration.
     if (!dirSnap.exists) {
@@ -74,63 +79,75 @@ export async function POST(request: Request) {
     );
 
     const auth = getAdminAuth();
-    const userRecord = await auth.getUser(localId);
+    // Parallelize profile, auth record, and session cookie creation.
+    const [userRecord, profile, sessionCookie] = await Promise.all([
+      auth.getUser(localId),
+      loadSafeUserProfile(localId),
+      createSessionCookieValue(idToken),
+    ]);
+
     if (userRecord.disabled) {
       throw new AppError('ACCOUNT_DISABLED', 'This account has been disabled.');
     }
-
-    const profile = await loadSafeUserProfile(localId);
     if (!profile) {
       throw new AppError('INTERNAL_ERROR', 'User profile record is missing.');
     }
 
-    const userSnap = await db.collection('users').doc(localId).get();
-    const userData = userSnap.data();
+    const nowIso = new Date().toISOString();
+    let claimsForToken = userRecord.customClaims ?? {};
 
-    // OTP verification removed: upgrade any legacy pending_otp student account seamlessly.
+    // Upgrade any legacy pending_otp student account seamlessly on login.
     if (
       profile.role === 'student' &&
-      (userData?.accountStatus === 'pending_otp' || !userRecord.customClaims?.verified)
+      (profile.accountStatus === 'pending_otp' || !claimsForToken.verified)
     ) {
-      await setVerifiedCustomClaims(localId, {
+      claimsForToken = {
         role: 'student',
         verified: true,
         phoneVerified: true,
-      });
-      await db.collection('users').doc(localId).update({
-        accountStatus: 'active',
-        phoneVerified: true,
-        updatedAt: new Date().toISOString(),
-      });
-      if (dir.status === 'pending_otp') {
-        await db.collection('rollNumberDirectory').doc(rollHmac).update({
-          status: 'active',
-          updatedAt: new Date().toISOString(),
-        });
-      }
+      };
+      await Promise.all([
+        setVerifiedCustomClaims(localId, {
+          role: 'student',
+          verified: true,
+          phoneVerified: true,
+        }),
+        db.collection('users').doc(localId).update({
+          accountStatus: 'active',
+          phoneVerified: true,
+          lastLoginAt: nowIso,
+          updatedAt: nowIso,
+        }),
+        ...(dir.status === 'pending_otp'
+          ? [
+              db.collection('rollNumberDirectory').doc(rollHmac).update({
+                status: 'active',
+                updatedAt: nowIso,
+              }),
+            ]
+          : []),
+      ]);
       profile.accountStatus = 'active';
       profile.phoneVerified = true;
     }
 
-    const sessionCookie = await createSessionCookieValue(idToken);
-    const updatedClaims = (await auth.getUser(localId)).customClaims ?? {};
-    const customToken = await auth.createCustomToken(localId, updatedClaims);
-
-    await db.collection('users').doc(localId).update({
-      lastLoginAt: new Date().toISOString(),
-    });
-
-    await writeAuditLog({
-      actorUid: localId,
-      actorRole: profile.role,
-      action: 'auth.student_login_success',
-      severity: 'info',
-      targetType: 'auth',
-      targetId: localId,
-      ip,
-      userAgent: request.headers.get('user-agent'),
-      requestId,
-    });
+    // Finish custom token minting, rate-limit reset, lastLoginAt, and audit log in parallel.
+    const [customToken] = await Promise.all([
+      auth.createCustomToken(localId, claimsForToken),
+      resetRateLimit('student_login_roll', rollHmac),
+      db.collection('users').doc(localId).update({ lastLoginAt: nowIso }).catch(() => undefined),
+      writeAuditLog({
+        actorUid: localId,
+        actorRole: profile.role,
+        action: 'auth.student_login_success',
+        severity: 'info',
+        targetType: 'auth',
+        targetId: localId,
+        ip,
+        userAgent: request.headers.get('user-agent'),
+        requestId,
+      }),
+    ]);
 
     const result: StudentLoginResult = {
       user: profile,
