@@ -183,7 +183,7 @@ export function LoginForm({
           {(Object.keys(ROLE_CONFIG) as LoginRoleSlug[]).map((r) => (
             <Link
               key={r}
-              href={`/login/${r}`}
+              href={nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//') ? `/login/${r}?next=${encodeURIComponent(nextPath)}` : `/login/${r}`}
               className={`rounded-full px-3 py-1.5 font-semibold capitalize transition ${
                 r === role
                   ? 'bg-navy text-white shadow-sm'
@@ -194,6 +194,11 @@ export function LoginForm({
             </Link>
           ))}
         </nav>
+        {nextPath?.startsWith('/report/') && (
+          <p className="rounded-2xl border border-amber-300/70 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900">
+            Please log in or create an account to submit a {nextPath.includes('found') ? 'found' : 'lost'} item report.
+          </p>
+        )}
       </div>
 
       {!otpChallengeId ? (
