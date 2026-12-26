@@ -119,7 +119,7 @@ export function ItemDetailClient({
         </section>
       )}
 
-      <CampusMap items={[item]} selectedLocationId={item.campusLocationId} showControls={false} />
+      <CampusMap items={[item]} selectedLocationId={item.campusLocationId} showControls />
 
       <div className="flex flex-wrap gap-3">
         {!isOwner && item.kind === 'found' && isAuthenticated && (

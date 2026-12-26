@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { CampusMap } from '@/components/map/CampusMap';
+import { DEFAULT_CAMPUS_LOCATIONS } from '@/config/campus';
 import {
   ITEM_CATEGORIES,
   type CustodyType,
@@ -202,9 +203,30 @@ export function ReportForm({ kind }: { kind: ItemKind }) {
         High-value item (forces wider public map fuzzing & stricter claim review)
       </label>
 
-      <div className="space-y-2">
-        <p className="text-sm font-medium">Select approximate campus zone</p>
-        <CampusMap selectedLocationId={locationId || undefined} onSelectLocation={setLocationId} />
+      <div className="space-y-3">
+        <label className="block text-sm font-medium">
+          Campus location (select from dropdown or click on the map below)
+          <select
+            name="campusLocationId"
+            required
+            className="field mt-1"
+            value={locationId}
+            onChange={(e) => setLocationId(e.target.value)}
+          >
+            <option value="">Choose a campus location…</option>
+            {DEFAULT_CAMPUS_LOCATIONS.map((loc) => (
+              <option key={loc.id} value={loc.id}>
+                {loc.name}
+                {loc.isStaffedHandoverSpot ? ' (Staffed Desk)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <CampusMap
+          selectedLocationId={locationId || undefined}
+          onSelectLocation={setLocationId}
+          selectionMode
+        />
       </div>
 
       {duplicates.length > 0 && (

@@ -3,17 +3,17 @@
 import { useMemo, useState } from 'react';
 import { ItemCard } from '@/components/items/ItemCard';
 import { CampusMap } from '@/components/map/CampusMap';
-import { DEFAULT_CAMPUS_LOCATIONS } from '@/config/campus';
+import { DEFAULT_CAMPUS_LOCATIONS, resolveCampusLocationId } from '@/config/campus';
 import { ITEM_CATEGORIES, type PublicItemReport } from '@/types';
 
 export function ExploreClient({ initialItems }: { initialItems: PublicItemReport[] }) {
   const [q, setQ] = useState('');
-  const [kind, setKind] = useState('');
+  const [kind, setKind] = useState<'' | 'lost' | 'found'>('');
   const [category, setCategory] = useState('');
   const [locationId, setLocationId] = useState('');
   const [from, setFrom] = useState('');
   const [oldestFirst, setOldestFirst] = useState(false);
-  const [view, setView] = useState<'grid' | 'list' | 'map'>('grid');
+  const [view, setView] = useState<'map' | 'list' | 'grid'>('map');
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -21,7 +21,9 @@ export function ExploreClient({ initialItems }: { initialItems: PublicItemReport
       .filter((item) => {
         if (kind && item.kind !== kind) return false;
         if (category && item.category !== category) return false;
-        if (locationId && item.campusLocationId !== locationId) return false;
+        if (locationId && resolveCampusLocationId(item.campusLocationId) !== locationId) {
+          return false;
+        }
         if (from && item.eventDate < from) return false;
         if (
           needle &&
@@ -41,25 +43,69 @@ export function ExploreClient({ initialItems }: { initialItems: PublicItemReport
       <div>
         <h1 className="text-3xl font-extrabold">Explore campus items</h1>
         <p className="mt-1 text-sm text-navy/75">
-          Only admin-approved public projections appear here. Sensitive marks, contact info,
+          Only approved public reports appear here. Sensitive ownership marks, contact info,
           and exact residence locations are withheld.
         </p>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-3">
+      {/* Quick Lost / Found filter pills */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by item status">
+          {[
+            { value: '' as const, label: 'All Items' },
+            { value: 'lost' as const, label: 'Lost Items' },
+            { value: 'found' as const, label: 'Found Items' },
+          ].map((opt) => (
+            <button
+              key={opt.label}
+              type="button"
+              aria-pressed={kind === opt.value}
+              onClick={() => setKind(opt.value)}
+              className={
+                kind === opt.value
+                  ? opt.value === 'lost'
+                    ? 'btn bg-red-600 text-xs hover:bg-red-700'
+                    : opt.value === 'found'
+                      ? 'btn bg-green-600 text-xs hover:bg-green-700'
+                      : 'btn text-xs'
+                  : 'btn-secondary text-xs'
+              }
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap gap-2" role="group" aria-label="View mode">
+          {(['map', 'list', 'grid'] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={view === mode}
+              onClick={() => setView(mode)}
+              className={view === mode ? 'btn text-xs capitalize' : 'btn-secondary text-xs capitalize'}
+            >
+              {mode} view
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Search & secondary filters */}
+      <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-4">
         <input
-          aria-label="Search items"
-          placeholder="Search title, description, or zone…"
+          aria-label="Search by item name"
+          placeholder="Search by item name…"
           className="field"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <select aria-label="Report type" className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="">All types</option>
-          <option value="lost">Lost</option>
-          <option value="found">Found</option>
-        </select>
-        <select aria-label="Category" className="field" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <select
+          aria-label="Filter by category"
+          className="field"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
           <option value="">All categories</option>
           {ITEM_CATEGORIES.map((c) => (
             <option key={c} value={c}>
@@ -68,53 +114,32 @@ export function ExploreClient({ initialItems }: { initialItems: PublicItemReport
           ))}
         </select>
         <select
-          aria-label="Campus zone"
+          aria-label="Filter by campus location"
           className="field"
           value={locationId}
           onChange={(e) => setLocationId(e.target.value)}
         >
-          <option value="">All campus zones</option>
+          <option value="">All campus locations</option>
           {DEFAULT_CAMPUS_LOCATIONS.map((l) => (
             <option key={l.id} value={l.id}>
               {l.name}
             </option>
           ))}
         </select>
-        <input
-          type="date"
-          aria-label="From date"
-          className="field"
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-        />
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2">
+          <input
+            type="date"
+            aria-label="From date"
+            className="field"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
           <button
             type="button"
-            className="btn-secondary text-xs"
+            className="btn-secondary shrink-0 text-xs"
             onClick={() => setOldestFirst((v) => !v)}
           >
-            {oldestFirst ? 'Oldest first' : 'Newest first'}
-          </button>
-          <button
-            type="button"
-            className={view === 'grid' ? 'btn text-xs' : 'btn-secondary text-xs'}
-            onClick={() => setView('grid')}
-          >
-            Grid
-          </button>
-          <button
-            type="button"
-            className={view === 'list' ? 'btn text-xs' : 'btn-secondary text-xs'}
-            onClick={() => setView('list')}
-          >
-            List
-          </button>
-          <button
-            type="button"
-            className={view === 'map' ? 'btn text-xs' : 'btn-secondary text-xs'}
-            onClick={() => setView('map')}
-          >
-            Map
+            {oldestFirst ? 'Oldest' : 'Newest'}
           </button>
         </div>
       </div>

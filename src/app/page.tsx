@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { Badge, CampusPreview } from '@/components/ui';
+import { CampusMap } from '@/components/map/CampusMap';
+import { Badge } from '@/components/ui';
 import { isAdminReady } from '@/lib/firebase/admin';
 import { createFirestoreItemRepository } from '@/lib/firebase/repositories';
 import { ITEM_CATEGORIES, type PublicItemReport } from '@/types';
@@ -128,7 +129,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <CampusPreview />
+        <CampusMap items={recent} />
 
         <section>
           <h2 className="mb-2 text-2xl font-extrabold">Safety & FAQ</h2>

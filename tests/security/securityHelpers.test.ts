@@ -107,7 +107,7 @@ describe('suspicious claim detection', () => {
 
 describe('geo privacy and distance helpers', () => {
   it('enforces larger fuzzing radius for sensitive hostel zones and high-value items', () => {
-    const hostel = DEFAULT_CAMPUS_LOCATIONS.find((l) => l.id === 'hostel-area')!;
+    const hostel = DEFAULT_CAMPUS_LOCATIONS.find((l) => l.id === 'boys-hostel')!;
     const lib = DEFAULT_CAMPUS_LOCATIONS.find((l) => l.id === 'central-library')!;
 
     const hostelPin = fuzzPublicCoordinates({ itemId: 'i1', location: hostel, isHighValue: false });

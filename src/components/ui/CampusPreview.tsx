@@ -1,12 +1,10 @@
 'use client';
 
 import { MapPin, ShieldCheck } from 'lucide-react';
-import { DEFAULT_CAMPUS_CENTER, DEFAULT_CAMPUS_LOCATIONS } from '@/config/campus';
+import { DEFAULT_CAMPUS_LOCATIONS } from '@/config/campus';
 
 /**
- * Shared accessible campus zone selector & fallback map preview.
- * Teammate builds the full Google Maps JS API component in `src/components/map/CampusMap.tsx`,
- * using this pattern as the automatic no-key / offline fallback.
+ * Compact schematic campus zone selector (zero external map APIs or keys required).
  */
 export function CampusPreview({
   selectedId,
@@ -17,16 +15,15 @@ export function CampusPreview({
 }) {
   return (
     <section
-      aria-label="MMMUT Gorakhpur campus zones (approximate preview)"
+      aria-label="MMMUT Gorakhpur schematic campus zones"
       className="rounded-xl bg-navy p-5 text-white"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-white/85">
-          MMMUT Gorakhpur — Campus Zones (approx. {DEFAULT_CAMPUS_CENTER.lat.toFixed(4)}° N,{' '}
-          {DEFAULT_CAMPUS_CENTER.lng.toFixed(4)}° E)
+        <p className="text-sm font-medium text-white/90">
+          MMMUT Gorakhpur — Schematic Campus Zones
         </p>
         <span className="text-xs text-white/60">
-          2D/Satellite Google Maps enables once API key is configured
+          Approximate illustrative zones (not a navigation map)
         </span>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">

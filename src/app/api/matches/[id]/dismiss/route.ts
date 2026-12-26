@@ -12,13 +12,13 @@ import type { MatchCandidate } from '@/types';
 
 export async function POST(
   request: Request,
-  context: { params: Promise<{ matchId: string }> }
+  context: { params: Promise<{ id: string }> }
 ) {
   const requestId = makeRequestId();
   try {
     enforceSameOrigin(request);
     const session = await requireAuth(request);
-    const { matchId } = await context.params;
+    const { id: matchId } = await context.params;
 
     const snap = await getAdminDb().collection('matches').doc(matchId).get();
     if (!snap.exists) {

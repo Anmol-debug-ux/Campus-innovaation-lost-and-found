@@ -9,12 +9,12 @@ import { AppError } from '@/server/security/errors';
 
 export async function GET(
   request: Request,
-  context: { params: Promise<{ itemId: string }> }
+  context: { params: Promise<{ id: string }> }
 ) {
   const requestId = makeRequestId();
   try {
     const session = await requireAuth(request);
-    const { itemId } = await context.params;
+    const { id: itemId } = await context.params;
     const itemRepo = createFirestoreItemRepository(session.role);
     const [pub, priv] = await Promise.all([
       itemRepo.getPublicById(itemId),
