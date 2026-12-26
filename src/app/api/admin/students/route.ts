@@ -57,6 +57,9 @@ export async function POST(request: Request) {
           if (code === 'auth/email-already-exists') {
             throw new AppError('CONFLICT', 'A student account already exists for this roll number.');
           }
+          if (code === 'auth/invalid-password') {
+            throw new AppError('VALIDATION_ERROR', 'Password does not meet security requirements.');
+          }
           throw authErr;
         });
       createdUid = userRecord.uid;

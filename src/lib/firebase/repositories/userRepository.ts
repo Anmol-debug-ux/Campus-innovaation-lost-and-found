@@ -58,16 +58,27 @@ export async function listUsersForAdmin(options?: {
   const limit = Math.min(options?.limit ?? DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
   let q: FirebaseFirestore.Query = db.collection('users').orderBy('createdAt', 'desc');
 
-  if (options?.role) q = q.where('role', '==', options.role);
-  if (options?.status) q = q.where('accountStatus', '==', options.status);
+  // Apply at most one equality filter in Firestore so combined role + status
+  // filters never trigger missing composite-index errors.
+  const filterStatusInMemory = Boolean(options?.role && options?.status);
+  if (options?.role) {
+    q = q.where('role', '==', options.role);
+  } else if (options?.status) {
+    q = q.where('accountStatus', '==', options.status);
+  }
 
   if (options?.cursor) {
     const cursorSnap = await db.collection('users').doc(options.cursor).get();
     if (cursorSnap.exists) q = q.startAfter(cursorSnap);
   }
 
-  const snap = await q.limit(limit + 1).get();
-  const docs = snap.docs.slice(0, limit);
+  const fetchCap = filterStatusInMemory ? Math.min(250, Math.max(limit * 4, 100)) : limit + 1;
+  const snap = await q.limit(fetchCap).get();
+  let matchedDocs = snap.docs;
+  if (filterStatusInMemory) {
+    matchedDocs = matchedDocs.filter((d) => (d.data().accountStatus ?? 'active') === options?.status);
+  }
+  const docs = matchedDocs.slice(0, limit);
   const items = docs.map((d) => {
     const data = d.data() as Record<string, unknown>;
     const studentMeta = data.studentMeta as
@@ -100,6 +111,6 @@ export async function listUsersForAdmin(options?: {
 
   return {
     items,
-    nextCursor: snap.docs.length > limit ? docs[docs.length - 1]?.id ?? null : null,
+    nextCursor: matchedDocs.length > limit ? docs[docs.length - 1]?.id ?? null : null,
   };
 }
