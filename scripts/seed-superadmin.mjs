@@ -2,7 +2,7 @@
  * Reusable, zero-secret Super Admin provisioning script for LostLink.
  *
  * Usage (PowerShell):
- *   $env:SUPERADMIN_ROLL_NUMBER="2026061014"
+ *   $env:SUPERADMIN_ROLL_NUMBER="<roll-number>"
  *   $env:SUPERADMIN_NAME="Your Name"
  *   $env:SUPERADMIN_PASSWORD="<strong-password>"
  *   node --env-file=.env.local scripts/seed-superadmin.mjs
