@@ -46,8 +46,17 @@ export async function POST(request: Request) {
       db.collection('rollNumberDirectory').doc(rollHmac).get(),
     ]);
 
-    // Generic error to prevent roll-number enumeration.
+    // Generic error to prevent roll-number enumeration — except guide legacy approved
+    // roll numbers that were created before password persistence on approval was added.
     if (!dirSnap.exists) {
+      const eligSnap = await db.collection('studentEligibility').doc(rollHmac).get();
+      if (eligSnap.exists && eligSnap.data()?.eligible === true && !eligSnap.data()?.registeredUid) {
+        throw new AppError(
+          'CONFLICT',
+          'Your roll number is approved, but your password was not saved yet. Submit "Create an account" (/register) once with this roll number to activate login immediately.'
+        );
+      }
+
       await writeAuditLog({
         actorUid: null,
         actorRole: 'anonymous',
@@ -68,6 +77,12 @@ export async function POST(request: Request) {
       status: string;
     };
 
+    if (dir.status === 'pending_approval') {
+      throw new AppError(
+        'FORBIDDEN',
+        'Your registration request is pending Admin approval. Please try logging in once approved.'
+      );
+    }
     if (dir.status === 'disabled' || dir.status === 'deleted') {
       throw new AppError('ACCOUNT_DISABLED', 'This account has been disabled.');
     }
