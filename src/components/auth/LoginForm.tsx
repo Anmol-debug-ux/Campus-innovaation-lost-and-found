@@ -176,15 +176,19 @@ export function LoginForm({
   }
 
   return (
-    <div className="wrap max-w-md space-y-5">
-      <div>
-        <h1 className="text-3xl font-extrabold">{cfg.title}</h1>
-        <nav aria-label="Switch login role" className="mt-2 flex flex-wrap gap-3 text-sm">
+    <div className="wrap max-w-md space-y-5 py-12">
+      <div className="space-y-3 text-center">
+        <h1 className="font-display text-3xl font-light text-navy sm:text-4xl">{cfg.title}</h1>
+        <nav aria-label="Switch login role" className="mx-auto inline-flex flex-wrap justify-center gap-1 rounded-full border border-navy/[0.06] bg-white p-1 shadow-pill text-xs">
           {(Object.keys(ROLE_CONFIG) as LoginRoleSlug[]).map((r) => (
             <Link
               key={r}
               href={`/login/${r}`}
-              className={`capitalize underline ${r === role ? 'font-bold text-blue' : 'text-navy/70'}`}
+              className={`rounded-full px-3 py-1.5 font-semibold capitalize transition ${
+                r === role
+                  ? 'bg-navy text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-paper hover:text-navy'
+              }`}
             >
               {r === 'superadmin' ? 'super admin' : r}
             </Link>
@@ -193,7 +197,7 @@ export function LoginForm({
       </div>
 
       {!otpChallengeId ? (
-        <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-navy/15 bg-white p-6">
+        <form onSubmit={handleSubmit} className="bento space-y-4 p-6">
           <label className="block text-sm font-medium">
             {cfg.idLabel}
             <input
@@ -223,7 +227,7 @@ export function LoginForm({
           </button>
         </form>
       ) : (
-        <form onSubmit={handleOtpSubmit} className="space-y-4 rounded-xl border border-navy/15 bg-white p-6">
+        <form onSubmit={handleOtpSubmit} className="bento space-y-4 p-6">
           <label className="block text-sm font-medium">
             6-digit mobile OTP
             <input

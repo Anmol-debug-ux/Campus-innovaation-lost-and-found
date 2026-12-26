@@ -281,7 +281,7 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
             setTab('users');
             setShowAddMember((v) => !v);
           }}
-          className="btn gap-1.5 bg-cyan text-xs !text-navy hover:bg-navy hover:!text-white sm:text-sm"
+          className="btn-accent text-xs sm:text-sm"
         >
           <UserPlus size={15} />
           Add Member
@@ -292,7 +292,7 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
       {showAddMember && (
         <form
           onSubmit={handleAddMember}
-          className="space-y-3 rounded-xl border border-cyan bg-white p-5 shadow-sm"
+          className="space-y-3 rounded-3xl border border-amber-400/40 bg-white p-5 shadow-bento"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -674,15 +674,31 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                 </h3>
 
                 {tab === 'items' && (
-                  <div className="space-y-1 text-xs text-navy/75">
+                  <div className="space-y-2 text-xs text-slate-600">
+                    {Array.isArray(itemObj.photoUrls) && itemObj.photoUrls.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {(itemObj.photoUrls as Array<{ url?: string; alt?: string }>).map((p, pIdx) =>
+                          p.url ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- served from cached immutable photo API
+                            <img
+                              key={pIdx}
+                              src={p.url}
+                              alt={p.alt || String(itemObj.name ?? 'Item photo')}
+                              className="h-20 w-20 rounded-2xl border border-navy/[0.08] object-cover"
+                              loading="lazy"
+                            />
+                          ) : null
+                        )}
+                      </div>
+                    )}
                     <p>{String(itemObj.publicDescription ?? '')}</p>
                     <p>
-                      Zone: <strong>{String(itemObj.locationLabel ?? '')}</strong> · Date:{' '}
-                      <strong>{String(itemObj.eventDate ?? '')}</strong>
+                      Zone: <strong className="text-navy">{String(itemObj.locationLabel ?? '')}</strong> · Date:{' '}
+                      <strong className="text-navy">{String(itemObj.eventDate ?? '')}</strong>
                       {itemObj.condition ? ` · Condition: ${String(itemObj.condition)}` : ''}
                     </p>
                     {privObj && (
-                      <p className="rounded bg-amber-50 p-2 text-amber-950">
+                      <p className="rounded-2xl bg-amber-50 p-3 text-amber-950">
                         <strong>Private identifying details:</strong> {String(privObj.identifyingDetails ?? '—')}
                         {privObj.custodyType ? ` · Custody: ${String(privObj.custodyType)}` : ''}
                       </p>

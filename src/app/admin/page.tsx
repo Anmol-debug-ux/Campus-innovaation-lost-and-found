@@ -31,13 +31,13 @@ export default async function AdminPage() {
 
   return (
     <div className="wrap space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-navy p-5 text-white">
-        <div className="space-y-1">
-          <Badge text={isSuper ? 'Super Admin' : 'Admin'} tone={isSuper ? 'danger' : 'found'} />
-          <h1 className="text-3xl font-extrabold">
+      <div className="bento flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <Badge text={isSuper ? 'Super Admin' : 'Admin'} tone={isSuper ? 'danger' : 'warning'} />
+          <h1 className="font-display text-3xl font-light text-navy sm:text-4xl">
             {isSuper ? 'Super Admin Panel' : 'Admin Panel'}
           </h1>
-          <p className="text-sm text-white/75">
+          <p className="text-xs text-slate-500 sm:text-sm">
             {isSuper
               ? 'Manage members, review all requests, assign/revoke Admins, and inspect immutable audit logs.'
               : 'Add student members and review registration requests, item reports, claims, and abuse reports.'}

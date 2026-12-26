@@ -27,12 +27,14 @@ export default async function SuperAdminPage() {
 
   return (
     <div className="wrap space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-navy p-5 text-white">
-        <div className="space-y-1">
+      <div className="bento flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5">
           <Badge text="Super Admin" tone="danger" />
-          <h1 className="text-3xl font-extrabold">Super Admin Panel</h1>
-          <p className="text-sm text-white/75">
-            Same unified console as Admin, plus assigning/revoking Admin privileges and viewing immutable audit logs.
+          <h1 className="font-display text-3xl font-light text-navy sm:text-4xl">
+            Super Admin Panel
+          </h1>
+          <p className="text-xs text-slate-500 sm:text-sm">
+            Unified console with Admin, plus assigning/revoking Admin privileges and viewing immutable audit logs.
           </p>
         </div>
         <LogoutButton />

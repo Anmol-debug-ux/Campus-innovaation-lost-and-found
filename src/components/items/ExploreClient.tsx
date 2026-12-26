@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Search } from 'lucide-react';
 import { ItemCard } from '@/components/items/ItemCard';
 import { CampusMap } from '@/components/map/CampusMap';
 import { DEFAULT_CAMPUS_LOCATIONS, resolveCampusLocationId } from '@/config/campus';
@@ -13,6 +15,7 @@ export function ExploreClient({
   initialItems: PublicItemReport[];
   initialNextCursor?: string | null;
 }) {
+  const searchParams = useSearchParams();
   const [items, setItems] = useState<PublicItemReport[]>(initialItems);
   const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -23,13 +26,27 @@ export function ExploreClient({
   const [locationId, setLocationId] = useState('');
   const [from, setFrom] = useState('');
   const [oldestFirst, setOldestFirst] = useState(false);
-  const [view, setView] = useState<'map' | 'list' | 'grid'>('map');
+  const [view, setView] = useState<'map' | 'list' | 'grid'>('grid');
+
+  useEffect(() => {
+    const pq = searchParams.get('q');
+    const pk = searchParams.get('kind');
+    const pc = searchParams.get('category');
+    if (pq !== null) setQ(pq);
+    if (pk === 'lost' || pk === 'found') setKind(pk);
+    if (pc) {
+      const matched = ITEM_CATEGORIES.find((c) =>
+        c.toLowerCase().startsWith(pc.toLowerCase())
+      );
+      if (matched) setCategory(matched);
+    }
+  }, [searchParams]);
 
   async function loadMore() {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
     try {
-      const params = new URLSearchParams({ cursor: nextCursor, limit: '20' });
+      const params = new URLSearchParams({ cursor: nextCursor, limit: '24' });
       const res = await fetch(`/api/items?${params.toString()}`);
       const body = (await res.json()) as {
         ok: boolean;
@@ -73,107 +90,121 @@ export function ExploreClient({
 
   return (
     <div className="wrap space-y-6">
-      <div>
-        <h1 className="text-3xl font-extrabold">Explore campus items</h1>
-        <p className="mt-1 text-sm text-navy/75">
-          Only approved public reports appear here. Sensitive ownership marks, contact info,
-          and exact residence locations are withheld.
+      <div className="bento flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl font-light text-navy sm:text-4xl">
+            Explore items
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Approved public listings only. Private marks and exact residence coordinates stay hidden.
+          </p>
+        </div>
+        <p className="rounded-full bg-paper px-3.5 py-1.5 text-xs font-semibold tabular-nums text-navy">
+          {filtered.length} result{filtered.length === 1 ? '' : 's'}
         </p>
       </div>
 
-      {/* Quick Lost / Found filter pills */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by item status">
-          {[
-            { value: '' as const, label: 'All Items' },
-            { value: 'lost' as const, label: 'Lost Items' },
-            { value: 'found' as const, label: 'Found Items' },
-          ].map((opt) => (
-            <button
-              key={opt.label}
-              type="button"
-              aria-pressed={kind === opt.value}
-              onClick={() => setKind(opt.value)}
-              className={
-                kind === opt.value
-                  ? opt.value === 'lost'
-                    ? 'btn bg-red-600 text-xs hover:bg-red-700'
-                    : opt.value === 'found'
-                      ? 'btn bg-green-600 text-xs hover:bg-green-700'
-                      : 'btn text-xs'
-                  : 'btn-secondary text-xs'
-              }
-            >
-              {opt.label}
-            </button>
-          ))}
+      {/* Filter bar */}
+      <div className="bento space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1.5 rounded-full bg-paper p-1" role="group" aria-label="Filter by item status">
+            {[
+              { value: '' as const, label: 'All' },
+              { value: 'lost' as const, label: 'Lost' },
+              { value: 'found' as const, label: 'Found' },
+            ].map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                aria-pressed={kind === opt.value}
+                onClick={() => setKind(opt.value)}
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                  kind === opt.value
+                    ? opt.value === 'lost'
+                      ? 'bg-rose-600 text-white shadow-sm'
+                      : opt.value === 'found'
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'bg-navy text-white shadow-sm'
+                    : 'text-slate-600 hover:text-navy'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-1.5 rounded-full bg-paper p-1" role="group" aria-label="View mode">
+            {(['grid', 'list', 'map'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={view === mode}
+                onClick={() => setView(mode)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
+                  view === mode
+                    ? 'bg-white text-navy shadow-sm'
+                    : 'text-slate-600 hover:text-navy'
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="View mode">
-          {(['map', 'list', 'grid'] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={view === mode}
-              onClick={() => setView(mode)}
-              className={view === mode ? 'btn text-xs capitalize' : 'btn-secondary text-xs capitalize'}
-            >
-              {mode} view
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Search & secondary filters */}
-      <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-4">
-        <input
-          aria-label="Search by item name"
-          placeholder="Search by item name…"
-          className="field"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <select
-          aria-label="Filter by category"
-          className="field"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option value="">All categories</option>
-          {ITEM_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter by campus location"
-          className="field"
-          value={locationId}
-          onChange={(e) => setLocationId(e.target.value)}
-        >
-          <option value="">All campus locations</option>
-          {DEFAULT_CAMPUS_LOCATIONS.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name}
-            </option>
-          ))}
-        </select>
-        <div className="flex gap-2">
-          <input
-            type="date"
-            aria-label="From date"
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="relative">
+            <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              aria-label="Search by item name"
+              placeholder="Search by item name…"
+              className="field pl-9"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
+          <select
+            aria-label="Filter by category"
             className="field"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-          />
-          <button
-            type="button"
-            className="btn-secondary shrink-0 text-xs"
-            onClick={() => setOldestFirst((v) => !v)}
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
           >
-            {oldestFirst ? 'Oldest' : 'Newest'}
-          </button>
+            <option value="">All categories</option>
+            {ITEM_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by campus location"
+            className="field"
+            value={locationId}
+            onChange={(e) => setLocationId(e.target.value)}
+          >
+            <option value="">All campus locations</option>
+            {DEFAULT_CAMPUS_LOCATIONS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <div className="flex gap-2">
+            <input
+              type="date"
+              aria-label="From date"
+              className="field"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn-secondary shrink-0 px-3 text-xs"
+              onClick={() => setOldestFirst((v) => !v)}
+            >
+              {oldestFirst ? 'Oldest' : 'Newest'}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -184,24 +215,24 @@ export function ExploreClient({
           onSelectLocation={(id) => setLocationId((prev) => (prev === id ? '' : id))}
         />
       ) : filtered.length > 0 ? (
-        <div className={`grid gap-3 ${view === 'list' ? '' : 'sm:grid-cols-2'}`}>
+        <div className={`grid gap-4 ${view === 'list' ? '' : 'sm:grid-cols-2'}`}>
           {filtered.map((item) => (
             <ItemCard key={item.id} item={item} />
           ))}
         </div>
       ) : (
-        <p className="tag text-sm text-navy/75">
+        <div className="bento py-10 text-center text-sm text-slate-500">
           No approved items match your current filters. Clear a filter or post a report.
-        </p>
+        </div>
       )}
 
       {nextCursor && (
-        <div className="flex justify-center">
+        <div className="flex justify-center pt-2">
           <button
             type="button"
             onClick={loadMore}
             disabled={loadingMore}
-            className="btn-secondary text-sm"
+            className="btn-secondary"
           >
             {loadingMore ? 'Loading more…' : 'Load more reports'}
           </button>

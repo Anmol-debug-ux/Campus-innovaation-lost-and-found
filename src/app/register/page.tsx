@@ -103,16 +103,17 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="wrap max-w-lg space-y-5">
-      <div>
-        <h1 className="text-3xl font-extrabold">Create a LostLink account</h1>
-        <p className="mt-1 text-sm text-navy/75">
-          Roles are always verified server-side. Students verify by roll number eligibility
-          and mobile OTP; visitors verify by email.
+    <div className="wrap max-w-lg space-y-5 py-10">
+      <div className="space-y-2 text-center">
+        <h1 className="font-display text-3xl font-light text-navy sm:text-4xl">
+          Create account
+        </h1>
+        <p className="text-xs text-slate-500 sm:text-sm">
+          Roles are verified server-side. Students verify by roll number eligibility; visitors by email.
         </p>
       </div>
 
-      <div className="flex gap-2">
+      <div className="mx-auto flex w-fit gap-1 rounded-full border border-navy/[0.06] bg-white p-1 shadow-pill">
         <button
           type="button"
           aria-pressed={tab === 'student'}
@@ -121,7 +122,9 @@ export default function RegisterPage() {
             setErrorMsg(null);
             setStatusMsg(null);
           }}
-          className={tab === 'student' ? 'btn' : 'btn-secondary'}
+          className={`rounded-full px-5 py-1.5 text-xs font-semibold transition ${
+            tab === 'student' ? 'bg-navy text-white shadow-sm' : 'text-slate-600 hover:text-navy'
+          }`}
         >
           Student
         </button>
@@ -133,14 +136,16 @@ export default function RegisterPage() {
             setErrorMsg(null);
             setStatusMsg(null);
           }}
-          className={tab === 'visitor' ? 'btn' : 'btn-secondary'}
+          className={`rounded-full px-5 py-1.5 text-xs font-semibold transition ${
+            tab === 'visitor' ? 'bg-navy text-white shadow-sm' : 'text-slate-600 hover:text-navy'
+          }`}
         >
           Visitor
         </button>
       </div>
 
       {tab === 'student' ? (
-        <form onSubmit={onSubmitStudent} className="space-y-3 rounded-xl border border-navy/15 bg-white p-6">
+        <form onSubmit={onSubmitStudent} className="bento space-y-3.5 p-6">
           <label className="block text-sm font-medium">
             College roll number
             <input name="rollNumber" required className="field mt-1" placeholder="e.g., 2023021045" />
@@ -172,7 +177,7 @@ export default function RegisterPage() {
           </button>
         </form>
       ) : (
-        <form onSubmit={onSubmitVisitor} className="space-y-3 rounded-xl border border-navy/15 bg-white p-6">
+        <form onSubmit={onSubmitVisitor} className="bento space-y-3.5 p-6">
           <label className="block text-sm font-medium">
             Display name
             <input name="displayName" required className="field mt-1" />

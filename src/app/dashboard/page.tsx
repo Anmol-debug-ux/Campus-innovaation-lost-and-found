@@ -51,15 +51,15 @@ export default async function DashboardPage() {
   ]);
 
   return (
-    <div className="wrap space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Badge text={ROLE_LABELS[session.role]} tone="found" />
-          <h1 className="mt-2 text-3xl font-extrabold">
+    <div className="wrap space-y-6">
+      <div className="bento flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1.5">
+          <Badge text={ROLE_LABELS[session.role]} tone="warning" />
+          <h1 className="font-display text-3xl font-light text-navy sm:text-4xl">
             {profile?.displayName ?? 'Your dashboard'}
           </h1>
-          <p className="text-sm text-navy/70">
-            Account status: <strong>{profile?.accountStatus ?? 'active'}</strong>
+          <p className="text-xs text-slate-500">
+            Status: <strong className="text-navy">{profile?.accountStatus ?? 'active'}</strong>
             {profile?.studentMeta ? ` · Roll ${profile.studentMeta.rollMasked}` : ''}
             {profile?.phoneVerified ? ' · Mobile OTP verified' : ''}
             {profile?.emailVerified ? ' · Email verified' : ''}
@@ -67,12 +67,12 @@ export default async function DashboardPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {(session.role === 'admin' || session.role === 'super_admin') && (
-            <Link href="/admin" className="btn text-sm">
+            <Link href="/admin" className="btn text-xs">
               Admin Panel
             </Link>
           )}
           {session.role === 'super_admin' && (
-            <Link href="/superadmin" className="btn bg-red-900 text-sm hover:bg-red-800">
+            <Link href="/superadmin" className="btn-accent text-xs">
               Super Admin Panel
             </Link>
           )}
@@ -101,15 +101,26 @@ export default async function DashboardPage() {
         {myReports.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2">
             {myReports.map((item) => (
-              <Link key={item.id} href={`/item/${item.id}`} className="tag hover:border-blue">
-                <div className="flex flex-wrap gap-2">
-                  <Badge text={item.kind} />
-                  <Badge text={item.status} tone={item.status === 'approved' ? 'success' : 'warning'} />
+              <Link key={item.id} href={`/item/${item.id}`} className="bento-hover flex items-center gap-3.5">
+                {item.photoUrls?.[0]?.url && (
+                  // eslint-disable-next-line @next/next/no-img-element -- served from cached immutable photo API
+                  <img
+                    src={item.photoUrls[0].url}
+                    alt={item.photoUrls[0].alt || item.name}
+                    className="h-14 w-14 shrink-0 rounded-2xl border border-navy/[0.06] object-cover"
+                    loading="lazy"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap gap-1.5">
+                    <Badge text={item.kind} />
+                    <Badge text={item.status} tone={item.status === 'approved' ? 'success' : 'warning'} />
+                  </div>
+                  <h3 className="mt-1.5 truncate font-semibold text-navy">{item.name}</h3>
+                  <p className="text-[11px] text-slate-500">
+                    {item.locationLabel} · {item.eventDate}
+                  </p>
                 </div>
-                <h3 className="mt-2 font-semibold">{item.name}</h3>
-                <p className="text-xs text-navy/70">
-                  {item.locationLabel} · {item.eventDate}
-                </p>
               </Link>
             ))}
           </div>
