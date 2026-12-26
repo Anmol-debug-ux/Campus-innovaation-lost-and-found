@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Figtree, Plus_Jakarta_Sans } from 'next/font/google';
 import { Footer, Nav } from '@/components/ui';
 import './globals.css';
@@ -23,6 +23,13 @@ export const metadata: Metadata = {
     'Modern, security-first campus lost and found desk for Madan Mohan Malaviya University of Technology, Gorakhpur.',
 };
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#f6f7f9',
+};
+
 export default function RootLayout({
   children,
 }: {
@@ -30,7 +37,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${jakarta.variable} ${figtree.variable}`}>
-      <body className="flex min-h-screen flex-col bg-paper text-navy">
+      <body className="flex min-h-screen flex-col overflow-x-clip bg-paper text-navy">
         <Nav />
         <main className="flex-1">{children}</main>
         <Footer />

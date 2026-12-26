@@ -114,21 +114,21 @@ export default async function HomePage() {
                 Track campus lost &amp; found reports and{' '}
                 <strong className="font-semibold text-navy">recover items faster</strong>.
               </p>
-              <div className="flex flex-wrap gap-2.5 pt-2">
-                <Link href="/report/lost" className="btn">
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Link href="/report/lost" className="btn px-4 py-2 text-xs sm:px-5 sm:py-2.5 sm:text-sm">
                   Report Lost
                 </Link>
-                <Link href="/report/found" className="btn-accent">
+                <Link href="/report/found" className="btn-accent px-4 py-2 text-xs sm:px-5 sm:py-2.5 sm:text-sm">
                   Report Found
                 </Link>
-                <Link href="/explore" className="btn-secondary">
+                <Link href="/explore" className="btn-secondary px-4 py-2 text-xs sm:px-4 sm:py-2 sm:text-sm">
                   Explore Map
                 </Link>
               </div>
             </div>
 
-            {/* Stacked KPI cards */}
-            <div className="grid max-w-sm gap-3 sm:grid-cols-2 lg:max-w-xs lg:grid-cols-1">
+            {/* Stacked KPI cards (compact 2-up row on mobile) */}
+            <div className="grid max-w-none grid-cols-2 gap-2.5 sm:gap-3 lg:max-w-xs lg:grid-cols-1">
               <Link
                 href="/explore"
                 className="group flex items-center justify-between gap-3 rounded-3xl border border-navy/[0.06] bg-white/95 p-4 shadow-bento backdrop-blur transition hover:-translate-y-0.5 hover:shadow-lift"
@@ -177,7 +177,7 @@ export default async function HomePage() {
           <div className="flex lg:col-span-7 lg:justify-end">
             <Link
               href="/explore"
-              className="group w-full max-w-[260px] rounded-3xl border border-navy/[0.06] bg-white/95 p-5 shadow-bento backdrop-blur transition hover:-translate-y-0.5 hover:shadow-lift"
+              className="group w-full max-w-full rounded-3xl border border-navy/[0.06] bg-white/95 p-4 shadow-bento backdrop-blur transition hover:-translate-y-0.5 hover:shadow-lift sm:max-w-[280px] sm:p-5 lg:max-w-[260px]"
             >
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold text-slate-700">Live Activity</p>
@@ -233,7 +233,8 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="mt-6 flex h-44 items-end gap-2 border-b border-navy/[0.06] pb-3">
+          <div className="mt-6 overflow-x-auto no-scrollbar border-b border-navy/[0.06] pb-3">
+            <div className="flex h-44 min-w-[380px] items-end gap-2 sm:min-w-0">
             {categoryBars.map((bar) => (
               <Link
                 key={bar.label}
@@ -259,6 +260,7 @@ export default async function HomePage() {
                 </span>
               </Link>
             ))}
+            </div>
           </div>
           <p className="mt-3 text-[11px] text-slate-500">
             Live snapshot across 8 campus item categories. Zero mock numbers.

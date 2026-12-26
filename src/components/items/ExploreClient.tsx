@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Search } from 'lucide-react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import { ItemCard } from '@/components/items/ItemCard';
 import { CampusMap } from '@/components/map/CampusMap';
 import { DEFAULT_CAMPUS_LOCATIONS, resolveCampusLocationId } from '@/config/campus';
@@ -27,6 +27,9 @@ export function ExploreClient({
   const [from, setFrom] = useState('');
   const [oldestFirst, setOldestFirst] = useState(false);
   const [view, setView] = useState<'map' | 'list' | 'grid'>('grid');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const activeFacetCount = (category ? 1 : 0) + (locationId ? 1 : 0) + (from ? 1 : 0) + (oldestFirst ? 1 : 0);
 
   useEffect(() => {
     const pq = searchParams.get('q');
@@ -153,19 +156,32 @@ export function ExploreClient({
         </div>
 
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="relative">
-            <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              aria-label="Search by item name"
-              placeholder="Search by item name…"
-              className="field pl-9"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
+          <div className="flex items-center gap-2 sm:contents">
+            <div className="relative flex-1">
+              <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                aria-label="Search by item name"
+                placeholder="Search by item name…"
+                className="field pl-9"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((v) => !v)}
+              aria-expanded={filtersOpen}
+              className={`btn-secondary shrink-0 px-3.5 text-xs sm:hidden ${
+                activeFacetCount > 0 ? 'border-amber-400/70 bg-amber-50 text-amber-900' : ''
+              }`}
+            >
+              <SlidersHorizontal size={14} />
+              Filters{activeFacetCount > 0 ? ` (${activeFacetCount})` : ''}
+            </button>
           </div>
           <select
             aria-label="Filter by category"
-            className="field"
+            className={`field ${filtersOpen ? 'block' : 'hidden sm:block'}`}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
@@ -178,7 +194,7 @@ export function ExploreClient({
           </select>
           <select
             aria-label="Filter by campus location"
-            className="field"
+            className={`field ${filtersOpen ? 'block' : 'hidden sm:block'}`}
             value={locationId}
             onChange={(e) => setLocationId(e.target.value)}
           >
@@ -189,7 +205,7 @@ export function ExploreClient({
               </option>
             ))}
           </select>
-          <div className="flex gap-2">
+          <div className={`flex gap-2 ${filtersOpen ? 'flex' : 'hidden sm:flex'}`}>
             <input
               type="date"
               aria-label="From date"
