@@ -1,0 +1,51 @@
+# LostLink File Ownership (GitHub CODEOWNERS)
+# Replace @TEAMMATE_GITHUB_USERNAME once the collaborator accepts the repo invite.
+
+# Default owner
+* @Anmol-debug-ux
+
+# Shared typed contracts & architecture docs (coordinate before editing)
+/src/types/ @Anmol-debug-ux
+/docs/ @Anmol-debug-ux
+/README.md @Anmol-debug-ux
+/CONTRIBUTING.md @Anmol-debug-ux
+
+# Project Owner: feature/backend-core
+/src/config/ @Anmol-debug-ux
+/src/lib/firebase/ @Anmol-debug-ux
+/src/server/ @Anmol-debug-ux
+/src/middleware.ts @Anmol-debug-ux
+/src/app/api/auth/ @Anmol-debug-ux
+/src/app/api/users/ @Anmol-debug-ux
+/src/app/api/admin/ @Anmol-debug-ux
+/src/app/api/superadmin/ @Anmol-debug-ux
+/src/app/api/uploads/ @Anmol-debug-ux
+/src/app/api/notifications/ @Anmol-debug-ux
+/src/app/api/audit/ @Anmol-debug-ux
+/src/app/login/ @Anmol-debug-ux
+/src/app/admin/ @Anmol-debug-ux
+/src/app/dashboard/ @Anmol-debug-ux
+/functions/ @Anmol-debug-ux
+/firestore.rules @Anmol-debug-ux
+/firestore.indexes.json @Anmol-debug-ux
+/storage.rules @Anmol-debug-ux
+/firebase.json @Anmol-debug-ux
+/.firebaserc @Anmol-debug-ux
+/tests/security/ @Anmol-debug-ux
+/tests/auth/ @Anmol-debug-ux
+
+# Teammate: feature/lost-found-workflows (uncomment and set handle after invite)
+# /src/components/items/ @TEAMMATE_GITHUB_USERNAME
+# /src/components/claims/ @TEAMMATE_GITHUB_USERNAME
+# /src/components/map/ @TEAMMATE_GITHUB_USERNAME
+# /src/components/reports/ @TEAMMATE_GITHUB_USERNAME
+# /src/app/explore/ @TEAMMATE_GITHUB_USERNAME
+# /src/app/item/ @TEAMMATE_GITHUB_USERNAME
+# /src/app/report/ @TEAMMATE_GITHUB_USERNAME
+# /src/app/claims/ @TEAMMATE_GITHUB_USERNAME
+# /src/app/api/items/ @TEAMMATE_GITHUB_USERNAME
+# /src/app/api/claims/ @TEAMMATE_GITHUB_USERNAME
+# /src/app/api/matches/ @TEAMMATE_GITHUB_USERNAME
+# /src/app/api/abuse-reports/ @TEAMMATE_GITHUB_USERNAME
+# /src/lib/workflows/ @TEAMMATE_GITHUB_USERNAME
+# /tests/workflows/ @TEAMMATE_GITHUB_USERNAME
