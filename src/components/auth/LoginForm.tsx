@@ -32,8 +32,8 @@ const ROLE_CONFIG: Record<
   },
   superadmin: {
     title: 'Super Admin login',
-    idLabel: 'Super Admin email',
-    isEmail: true,
+    idLabel: 'Super Admin roll number or email',
+    isEmail: false,
     defaultNext: '/superadmin',
   },
 };
@@ -68,7 +68,11 @@ export function LoginForm({
     setStatusMsg(null);
 
     try {
-      if (role === 'student') {
+      const useRollLogin =
+        role === 'student' ||
+        ((role === 'superadmin' || role === 'admin') && !identifier.includes('@'));
+
+      if (useRollLogin) {
         const res = await fetch('/api/auth/student/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
