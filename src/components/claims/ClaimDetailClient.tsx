@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { QrCode, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui';
-import type { ClaimMessage, ClaimWorkflowStatus, HandoverRecord, OwnershipAnswer } from '@/types';
+import type { ClaimMessage, ClaimWorkflowStatus, OwnershipAnswer } from '@/types';
 
 const QR_ELIGIBLE = new Set(['VERIFICATION_PASSED', 'APPROVED', 'READY_FOR_HANDOVER']);
 
@@ -16,7 +16,6 @@ export function ClaimDetailClient({
   initialVerificationPassed = false,
   answers,
   initialMessages,
-  initialHandover,
   isClaimant,
   isFinder = false,
 }: {
@@ -27,7 +26,6 @@ export function ClaimDetailClient({
   initialVerificationPassed?: boolean;
   answers?: OwnershipAnswer[];
   initialMessages: ClaimMessage[];
-  initialHandover: HandoverRecord | null;
   isClaimant: boolean;
   isFinder?: boolean;
 }) {
@@ -36,9 +34,7 @@ export function ClaimDetailClient({
     initialWorkflowStatus ?? initialStatus
   );
   const [messages, setMessages] = useState(initialMessages);
-  const [handover, setHandover] = useState(initialHandover);
   const [body, setBody] = useState('');
-  const [code, setCode] = useState('');
   const [verifyAnswer, setVerifyAnswer] = useState('');
   const [qaQuestion, setQaQuestion] = useState<string | null>(null);
   const [attemptsLeft, setAttemptsLeft] = useState<number>(3);
@@ -89,7 +85,8 @@ export function ClaimDetailClient({
     (initialVerificationPassed ||
       QR_ELIGIBLE.has(workflowStatus) ||
       workflowStatus === 'PENDING_ADMIN_REVIEW' ||
-      (!initialWorkflowStatus && (status === 'approved' || status === 'handover_pending')));
+      status === 'handover_pending' ||
+      (!initialWorkflowStatus && status === 'approved'));
 
   async function submitVerificationAnswer(e: FormEvent) {
     e.preventDefault();
@@ -208,36 +205,6 @@ export function ClaimDetailClient({
     }
   }
 
-  async function confirmHandover(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/claims/${claimId}/handover/confirm`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ verificationCode: code }),
-      });
-      const json = (await res.json()) as {
-        ok: boolean;
-        data?: HandoverRecord;
-        error?: { message?: string };
-      };
-      if (!res.ok || !json.ok || !json.data) {
-        setError(json.error?.message || 'Handover confirmation failed.');
-        return;
-      }
-      setHandover(json.data);
-      if (json.data.status === 'completed') {
-        setStatus('completed');
-        setWorkflowStatus('RETURNED');
-      }
-      setMsgNotice('Handover confirmation saved.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const ss = String(secondsLeft % 60).padStart(2, '0');
   const qrExpired = Boolean(qrExpiresAtMs && secondsLeft === 0);
@@ -329,7 +296,7 @@ export function ClaimDetailClient({
                 Single-Use Handover QR
               </h2>
               <p className="text-xs text-slate-500">
-                Meet the Finder at a staffed campus desk and let them scan this QR. Expires automatically in 10 minutes.
+                Meet the Finder on campus and let them scan this QR to complete handover. Expires automatically in 10 minutes.
               </p>
             </div>
             <button
@@ -376,44 +343,6 @@ export function ClaimDetailClient({
               <strong className="text-navy">{a.prompt}</strong>: {a.answer}
             </p>
           ))}
-        </section>
-      )}
-
-      {handover && (
-        <section className="bento space-y-3 border-emerald-200 bg-emerald-50/50">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold text-emerald-950">
-              Staffed Handover Scheduled
-            </h2>
-            <Badge text={handover.status} tone="success" />
-          </div>
-          <p className="text-sm text-emerald-950">
-            Meeting spot: <strong>{handover.meetingSpotLabel}</strong>
-          </p>
-          <p className="text-xs text-emerald-900">
-            Window: {handover.scheduledWindowStart} → {handover.scheduledWindowEnd}
-          </p>
-          <p className="text-xs text-emerald-900">
-            Claimant confirmed: {handover.claimantConfirmedAt ? 'Yes' : 'Pending'} · Custodian confirmed:{' '}
-            {handover.custodianConfirmedAt ? 'Yes' : 'Pending'}
-          </p>
-          {handover.status !== 'completed' && (
-            <form onSubmit={confirmHandover} className="flex flex-wrap items-center gap-2 pt-2">
-              <input
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
-                required
-                placeholder="6-digit desk code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                className="field max-w-[180px]"
-              />
-              <button type="submit" disabled={busy} className="btn text-xs">
-                Confirm desk code
-              </button>
-            </form>
-          )}
         </section>
       )}
 
