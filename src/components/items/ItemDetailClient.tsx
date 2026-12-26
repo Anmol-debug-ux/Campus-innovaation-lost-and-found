@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { CampusMap } from '@/components/map/CampusMap';
 import type { AbuseReason, MatchCandidate, PrivateItemDetails, PublicItemReport } from '@/types';
 
@@ -421,9 +422,8 @@ export function ItemDetailClient({
           </label>
           <label className="block text-xs font-semibold text-amber-950">
             New correct answer (hashed server-side)
-            <input
+            <PasswordInput
               required
-              type="password"
               minLength={2}
               maxLength={100}
               value={newAnswer}

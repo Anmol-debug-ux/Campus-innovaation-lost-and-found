@@ -3,6 +3,7 @@ import { getAdminDb, isAdminReady } from '@/lib/firebase/admin';
 import { recoveryRequestSchema } from '@/lib/validation/schemas';
 import { writeAuditLog } from '@/server/audit/logger';
 import { createOtpChallenge } from '@/server/auth/otp';
+import { notifyAdmins } from '@/server/services/notifications';
 import {
   errorResponse,
   getClientIp,
@@ -37,6 +38,19 @@ export async function POST(request: Request) {
           purpose: 'account_recovery',
           phoneE164,
         });
+        const rollMasked = String(
+          (userSnap.data()?.studentMeta as { rollMasked?: string } | undefined)?.rollMasked ?? 'student'
+        );
+        const hourBucket = new Date().toISOString().slice(0, 13);
+        await notifyAdmins({
+          type: 'security_alert',
+          title: 'Student password reset requested',
+          body: `Student account (${rollMasked}) requested password recovery. Verify identity and issue a 15-min reset token from Members & Users.`,
+          actionUrl: '/admin',
+          entityRef: { type: 'account', id: uid },
+          dedupeKey: `pwd_recovery:${uid}:${hourBucket}`,
+          channels: ['in_app'],
+        }).catch(() => 0);
       }
     }
 

@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { UserPlus, ShieldCheck, ShieldOff } from 'lucide-react';
+import { UserPlus, ShieldCheck, ShieldOff, KeyRound } from 'lucide-react';
 import { AdminAnalyticsPanel, type AnalyticsApiData } from '@/components/admin/AdminAnalyticsPanel';
 import { Badge } from '@/components/ui';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { DEFAULT_CAMPUS_LOCATIONS } from '@/config/campus';
 import { ALL_ADMIN_PERMISSIONS } from '@/config/constants';
 import type { AdminPermission, AuditLogEntry } from '@/types';
@@ -401,10 +402,10 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
             </label>
             <label className="block text-xs font-semibold">
               Initial password (optional)
-              <input
+              <PasswordInput
                 name="temporaryPassword"
-                type="password"
                 minLength={8}
+                autoComplete="new-password"
                 className="field mt-1"
                 placeholder="8+ chars, letters & numbers"
               />
@@ -716,6 +717,30 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                           </button>
                         )}
                       </>
+                    )}
+
+                    {/* Issue 15-min Password Recovery Token (Admin for students/visitors; Super Admin for admins too) */}
+                    {!isTargetSuper && (!isTargetAdmin || isSuperAdmin) && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const data = await runRequest(
+                            `/api/admin/users/${id}/recovery-token`,
+                            'POST',
+                            undefined,
+                            'Issue reset token'
+                          );
+                          if (data && typeof data.recoveryToken === 'string') {
+                            setIssuedCodeBanner(
+                              `One-time password reset token for ${String(itemObj.displayName || id)} (valid 15 min — shown once): ${data.recoveryToken} · User enters it at /forgot-password?token=${data.recoveryToken}`
+                            );
+                          }
+                        }}
+                        className="btn-secondary gap-1 py-1 text-xs"
+                      >
+                        <KeyRound size={12} />
+                        Reset Password
+                      </button>
                     )}
 
                     {/* Disable / Enable / Delete (both Admin & Super Admin) */}
