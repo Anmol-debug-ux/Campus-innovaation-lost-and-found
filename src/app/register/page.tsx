@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 export default function RegisterPage() {
   const [tab, setTab] = useState<'student' | 'visitor'>('student');
@@ -170,7 +171,7 @@ export default function RegisterPage() {
           </label>
           <label className="block text-sm font-medium">
             Password (8+ chars, letters & numbers)
-            <input name="password" type="password" required minLength={8} className="field mt-1" />
+            <PasswordInput name="password" required minLength={8} autoComplete="new-password" className="field mt-1" />
           </label>
           <button type="submit" disabled={busy} className="btn w-full">
             {busy ? 'Submitting…' : 'Request / Activate Student Account'}
@@ -188,7 +189,7 @@ export default function RegisterPage() {
           </label>
           <label className="block text-sm font-medium">
             Password (8+ chars, letters & numbers)
-            <input name="password" type="password" required minLength={8} className="field mt-1" />
+            <PasswordInput name="password" required minLength={8} autoComplete="new-password" className="field mt-1" />
           </label>
           <button type="submit" disabled={busy} className="btn w-full">
             {busy ? 'Creating…' : 'Create Visitor Account'}

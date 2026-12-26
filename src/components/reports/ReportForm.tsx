@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ImagePlus, X } from 'lucide-react';
 import { CampusMap } from '@/components/map/CampusMap';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { DEFAULT_CAMPUS_LOCATIONS } from '@/config/campus';
 import { compressImageForUpload } from '@/lib/utils/compressImage';
 import {
@@ -377,9 +378,8 @@ export function ReportForm({ kind }: { kind: ItemKind }) {
             </label>
             <label className="block text-xs font-semibold text-amber-950">
               Correct answer (hidden &amp; hashed — case-insensitive) *
-              <input
+              <PasswordInput
                 name="verificationAnswer"
-                type="password"
                 required
                 minLength={2}
                 maxLength={100}
