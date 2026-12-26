@@ -40,6 +40,9 @@ export async function POST(request: Request) {
     }
 
     let createdUid: string | null = null;
+    const verifiedOnCreate = Boolean(parsed.markVerified);
+    const initialStatus = verifiedOnCreate ? 'active' : 'pending_otp';
+
     if (parsed.temporaryPassword) {
       const internalEmail = buildSyntheticStudentEmail(rollHmac);
       const userRecord = await getAdminAuth().createUser({
@@ -52,8 +55,8 @@ export async function POST(request: Request) {
 
       await setVerifiedCustomClaims(createdUid, {
         role: 'student',
-        verified: false,
-        phoneVerified: false,
+        verified: verifiedOnCreate,
+        phoneVerified: verifiedOnCreate,
       });
 
       const batch = db.batch();
@@ -61,20 +64,20 @@ export async function POST(request: Request) {
         rollHmac,
         uid: createdUid,
         internalEmail,
-        status: 'pending_otp',
+        status: initialStatus,
         createdAt: now,
         updatedAt: now,
       });
       batch.set(db.collection('users').doc(createdUid), {
         uid: createdUid,
         role: 'student',
-        accountStatus: 'pending_otp',
+        accountStatus: initialStatus,
         displayName: parsed.fullName,
         email: null,
         emailVerified: false,
         phoneE164: parsed.phoneE164 ?? null,
         phoneLast4: getPhoneLast4(parsed.phoneE164),
-        phoneVerified: false,
+        phoneVerified: verifiedOnCreate,
         studentMeta: {
           rollHmac,
           rollMasked,

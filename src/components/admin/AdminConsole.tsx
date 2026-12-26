@@ -1,9 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { UserPlus, ShieldCheck, ShieldOff } from 'lucide-react';
 import { Badge } from '@/components/ui';
+import { DEFAULT_CAMPUS_LOCATIONS } from '@/config/campus';
+import { ALL_ADMIN_PERMISSIONS } from '@/config/constants';
+import type { AdminPermission, AuditLogEntry } from '@/types';
 
-type QueueTab = 'items' | 'claims' | 'registrations' | 'users' | 'abuse';
+type ConsoleTab = 'items' | 'claims' | 'registrations' | 'users' | 'abuse' | 'audit';
 
 interface ApiListResponse {
   ok: boolean;
@@ -11,25 +15,66 @@ interface ApiListResponse {
   error?: { message?: string };
 }
 
-export function AdminConsole() {
-  const [tab, setTab] = useState<QueueTab>('items');
+export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
+  const [tab, setTab] = useState<ConsoleTab>('users');
+  const [statusFilter, setStatusFilter] = useState<string>('');
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadTab(nextTab: QueueTab) {
+  // Add Member (Student) form state — available to BOTH Admin and Super Admin
+  const [showAddMember, setShowAddMember] = useState(false);
+  const [memberBusy, setMemberBusy] = useState(false);
+
+  // Assign / Edit Admin permissions modal state — Super Admin ONLY
+  const [permTarget, setPermTarget] = useState<{
+    uid: string;
+    name: string;
+    isExistingAdmin: boolean;
+    selected: AdminPermission[];
+  } | null>(null);
+
+  // Handover scheduler modal state on claim approval
+  const [handoverTarget, setHandoverTarget] = useState<{
+    claimId: string;
+    deskId: string;
+    note: string;
+  } | null>(null);
+  const [issuedCodeBanner, setIssuedCodeBanner] = useState<string | null>(null);
+
+  // Moderation/review note input map
+  const [notes, setNotes] = useState<Record<string, string>>({});
+
+  const loadTab = useCallback(async (nextTab: ConsoleTab, status: string) => {
     setLoading(true);
     setError(null);
-    setMessage(null);
-    const endpointMap: Record<QueueTab, string> = {
-      items: '/api/admin/items/queue',
-      claims: '/api/admin/claims/queue',
-      registrations: '/api/admin/registration-requests',
-      users: '/api/admin/users',
-      abuse: '/api/admin/abuse-reports',
+    const endpointMap: Record<Exclude<ConsoleTab, 'audit'>, string> = {
+      items: `/api/admin/items/queue?status=${encodeURIComponent(status || 'pending_review')}`,
+      claims: status ? `/api/admin/claims/queue?status=${encodeURIComponent(status)}` : '/api/admin/claims/queue',
+      registrations: `/api/admin/registration-requests?status=${encodeURIComponent(status || 'pending')}`,
+      users: status ? `/api/admin/users?role=${encodeURIComponent(status)}` : '/api/admin/users',
+      abuse: `/api/admin/abuse-reports?status=${encodeURIComponent(status || 'open')}`,
     };
+
     try {
+      if (nextTab === 'audit') {
+        const res = await fetch('/api/superadmin/audit-logs?limit=50');
+        const body = (await res.json()) as {
+          ok: boolean;
+          data?: AuditLogEntry[];
+          error?: { message?: string };
+        };
+        if (!res.ok || !body.ok) {
+          setAuditLogs([]);
+          setError(body.error?.message || 'Unable to load audit logs.');
+          return;
+        }
+        setAuditLogs(body.data ?? []);
+        return;
+      }
+
       const res = await fetch(endpointMap[nextTab]);
       const body = (await res.json()) as ApiListResponse;
       if (!res.ok || !body.ok) {
@@ -39,49 +84,278 @@ export function AdminConsole() {
       }
       setRows(body.data ?? []);
     } catch {
-      setError('Network error while loading admin queue.');
+      setError('Network error while loading admin panel.');
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    void loadTab(tab);
-  }, [tab]);
+    void loadTab(tab, statusFilter);
+  }, [tab, statusFilter, loadTab]);
 
-  async function postAction(url: string, payload: Record<string, unknown>, label: string) {
+  async function runRequest(
+    url: string,
+    method: 'POST' | 'PATCH' | 'DELETE',
+    payload: Record<string, unknown> | undefined,
+    label: string
+  ): Promise<Record<string, unknown> | null> {
     setError(null);
     setMessage(null);
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const body = (await res.json()) as { ok: boolean; error?: { message?: string } };
-    if (!res.ok || !body.ok) {
-      setError(body.error?.message || `${label} failed.`);
-      return;
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: payload ? { 'Content-Type': 'application/json' } : undefined,
+        body: payload ? JSON.stringify(payload) : undefined,
+      });
+      const body = (await res.json()) as {
+        ok: boolean;
+        data?: Record<string, unknown>;
+        error?: { message?: string };
+      };
+      if (!res.ok || !body.ok) {
+        setError(body.error?.message || `${label} failed.`);
+        return null;
+      }
+      setMessage(`${label} succeeded.`);
+      void loadTab(tab, statusFilter);
+      return body.data ?? {};
+    } catch {
+      setError(`Network error during ${label}.`);
+      return null;
     }
-    setMessage(`${label} succeeded.`);
-    void loadTab(tab);
   }
 
+  async function handleAddMember(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setMemberBusy(true);
+    setError(null);
+    setMessage(null);
+    const fd = new FormData(e.currentTarget);
+    const phone = String(fd.get('phoneE164') ?? '').trim();
+    const pwd = String(fd.get('temporaryPassword') ?? '').trim();
+
+    const payload: Record<string, unknown> = {
+      rollNumber: String(fd.get('rollNumber') ?? '').trim(),
+      fullName: String(fd.get('fullName') ?? '').trim(),
+      department: String(fd.get('department') ?? '').trim(),
+      batchYear: Number(fd.get('batchYear') ?? 2026),
+      markVerified: fd.get('markVerified') === 'on',
+      ...(phone ? { phoneE164: phone } : {}),
+      ...(pwd ? { temporaryPassword: pwd } : {}),
+    };
+
+    const formEl = e.currentTarget;
+    const result = await runRequest('/api/admin/students', 'POST', payload, 'Add member');
+    if (result) {
+      formEl.reset();
+      setShowAddMember(false);
+    }
+    setMemberBusy(false);
+  }
+
+  async function handleSaveAdminPerms() {
+    if (!permTarget) return;
+    if (permTarget.selected.length === 0) {
+      setError('Select at least one permission for the Admin account.');
+      return;
+    }
+    const url = permTarget.isExistingAdmin
+      ? `/api/superadmin/admins/${permTarget.uid}`
+      : '/api/superadmin/admins';
+    const method = permTarget.isExistingAdmin ? 'PATCH' : 'POST';
+    const payload = permTarget.isExistingAdmin
+      ? { permissions: permTarget.selected }
+      : { uid: permTarget.uid, permissions: permTarget.selected };
+
+    const res = await runRequest(
+      url,
+      method,
+      payload,
+      permTarget.isExistingAdmin ? 'Update admin permissions' : 'Assign Admin role'
+    );
+    if (res) setPermTarget(null);
+  }
+
+  async function handleApproveClaimWithHandover() {
+    if (!handoverTarget) return;
+    const desk =
+      DEFAULT_CAMPUS_LOCATIONS.find((l) => l.id === handoverTarget.deskId) ??
+      DEFAULT_CAMPUS_LOCATIONS[0]!;
+    const start = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+    const end = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
+
+    const data = await runRequest(
+      `/api/admin/claims/${handoverTarget.claimId}/decision`,
+      'POST',
+      {
+        decision: 'approve',
+        note: handoverTarget.note || undefined,
+        handover: {
+          meetingSpotLabel: desk.name,
+          meetingGeo: desk.center,
+          scheduledWindowStart: start,
+          scheduledWindowEnd: end,
+        },
+      },
+      'Approve claim & schedule handover'
+    );
+    if (data && typeof data.handoverCode === 'string') {
+      setIssuedCodeBanner(
+        `One-time 6-digit handover code for claim ${handoverTarget.claimId}: ${data.handoverCode} (share safely with claimant & custodian — shown once).`
+      );
+    }
+    setHandoverTarget(null);
+  }
+
+  const tabs: Array<{ id: ConsoleTab; label: string }> = [
+    { id: 'users', label: 'Members & Users' },
+    { id: 'registrations', label: 'Registration Requests' },
+    { id: 'items', label: 'Item Reports' },
+    { id: 'claims', label: 'Claims' },
+    { id: 'abuse', label: 'Abuse Reports' },
+    ...(isSuperAdmin ? [{ id: 'audit' as const, label: 'Audit Logs' }] : []),
+  ];
+
+  const filterOptions: Record<ConsoleTab, string[]> = {
+    users: ['', 'student', 'visitor', 'admin', 'super_admin'],
+    registrations: ['pending', 'approved', 'rejected'],
+    items: ['pending_review', 'flagged', 'approved', 'rejected', 'archived'],
+    claims: ['', 'submitted', 'flagged', 'under_review', 'needs_info', 'handover_pending', 'completed', 'rejected'],
+    abuse: ['open', 'triaging', 'resolved', 'dismissed'],
+    audit: [],
+  };
+
+  const staffedDesks = DEFAULT_CAMPUS_LOCATIONS.filter((l) => l.isStaffedHandoverSpot);
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {(['items', 'claims', 'registrations', 'users', 'abuse'] as QueueTab[]).map((t) => (
-          <button
-            key={t}
-            type="button"
-            aria-pressed={tab === t}
-            onClick={() => setTab(t)}
-            className={tab === t ? 'btn capitalize' : 'btn-secondary capitalize'}
-          >
-            {t}
-          </button>
-        ))}
+    <div className="space-y-5">
+      {/* Unified navigation bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => {
+                setTab(t.id);
+                setStatusFilter('');
+                setError(null);
+                setMessage(null);
+              }}
+              className={tab === t.id ? 'btn text-xs sm:text-sm' : 'btn-secondary text-xs sm:text-sm'}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Add Member button visible from any tab for BOTH Admin & Super Admin */}
+        <button
+          type="button"
+          onClick={() => {
+            setTab('users');
+            setShowAddMember((v) => !v);
+          }}
+          className="btn gap-1.5 bg-cyan text-xs !text-navy hover:bg-navy hover:!text-white sm:text-sm"
+        >
+          <UserPlus size={15} />
+          Add Member
+        </button>
       </div>
 
+      {/* Add Member (Student) Card */}
+      {showAddMember && (
+        <form
+          onSubmit={handleAddMember}
+          className="space-y-3 rounded-xl border border-cyan bg-white p-5 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-lg font-extrabold text-navy">
+                Add new member (Student)
+              </h2>
+              <p className="text-xs text-navy/65">
+                Pre-authorizes the roll number and optionally provisions a ready-to-login account immediately.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn-secondary py-1 text-xs"
+              onClick={() => setShowAddMember(false)}
+            >
+              Close
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+            <label className="block text-xs font-semibold">
+              Roll number *
+              <input name="rollNumber" required className="field mt-1" placeholder="e.g., 2024021001" />
+            </label>
+            <label className="block text-xs font-semibold">
+              Full name *
+              <input name="fullName" required minLength={2} className="field mt-1" />
+            </label>
+            <label className="block text-xs font-semibold">
+              Department *
+              <input name="department" required className="field mt-1" placeholder="CSE" />
+            </label>
+            <label className="block text-xs font-semibold">
+              Batch year *
+              <input
+                name="batchYear"
+                type="number"
+                required
+                min={2000}
+                max={2040}
+                defaultValue={2024}
+                className="field mt-1"
+              />
+            </label>
+            <label className="block text-xs font-semibold">
+              Phone E.164 (optional)
+              <input name="phoneE164" className="field mt-1" placeholder="+919876543210" />
+            </label>
+            <label className="block text-xs font-semibold">
+              Initial password (optional)
+              <input
+                name="temporaryPassword"
+                type="password"
+                minLength={8}
+                className="field mt-1"
+                placeholder="8+ chars, letters & numbers"
+              />
+            </label>
+          </div>
+          <label className="flex items-center gap-2 text-xs text-navy/80">
+            <input
+              name="markVerified"
+              type="checkbox"
+              defaultChecked
+              className="h-4 w-4 accent-blue"
+            />
+            Mark account active immediately (bypass pending OTP when provisioned by Admin/Super Admin)
+          </label>
+          <button type="submit" disabled={memberBusy} className="btn text-sm">
+            {memberBusy ? 'Adding…' : 'Create / Authorize Member'}
+          </button>
+        </form>
+      )}
+
+      {/* Alerts & one-time handover code */}
+      {issuedCodeBanner && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-400 bg-emerald-50 p-3 text-sm font-semibold text-emerald-950"
+        >
+          <span>{issuedCodeBanner}</span>
+          <button type="button" className="underline text-xs" onClick={() => setIssuedCodeBanner(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
       {error && (
         <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           {error}
@@ -93,131 +367,473 @@ export function AdminConsole() {
         </p>
       )}
 
+      {/* Super Admin: Assign / Edit Admin Permissions Dialog */}
+      {isSuperAdmin && permTarget && (
+        <div className="space-y-3 rounded-xl border border-red-300 bg-red-50/40 p-5">
+          <h3 className="font-display text-lg font-extrabold text-navy">
+            {permTarget.isExistingAdmin ? 'Update Admin permissions' : 'Assign Admin role'} —{' '}
+            {permTarget.name}
+          </h3>
+          <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-4">
+            {ALL_ADMIN_PERMISSIONS.map((perm) => {
+              const checked = permTarget.selected.includes(perm);
+              return (
+                <label key={perm} className="flex items-center gap-2 rounded border border-navy/15 bg-white p-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => {
+                      const next = e.target.checked
+                        ? [...permTarget.selected, perm]
+                        : permTarget.selected.filter((p) => p !== perm);
+                      setPermTarget({ ...permTarget, selected: next });
+                    }}
+                    className="h-3.5 w-3.5 accent-red-800"
+                  />
+                  <span className="font-mono">{perm}</span>
+                </label>
+              );
+            })}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className="btn bg-red-900 text-xs hover:bg-red-800" onClick={handleSaveAdminPerms}>
+              Save Admin Privileges
+            </button>
+            <button type="button" className="btn-secondary text-xs" onClick={() => setPermTarget(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Handover desk scheduling dialog on claim approval */}
+      {handoverTarget && (
+        <div className="space-y-3 rounded-xl border border-blue/30 bg-blue/5 p-5">
+          <h3 className="font-display text-lg font-extrabold text-navy">
+            Approve Claim & Schedule Staffed Handover
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-semibold">
+              Staffed Campus Handover Desk
+              <select
+                className="field mt-1"
+                value={handoverTarget.deskId}
+                onChange={(e) => setHandoverTarget({ ...handoverTarget, deskId: e.target.value })}
+              >
+                {staffedDesks.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-xs font-semibold">
+              Review note (optional)
+              <input
+                className="field mt-1"
+                value={handoverTarget.note}
+                onChange={(e) => setHandoverTarget({ ...handoverTarget, note: e.target.value })}
+                placeholder="Ownership verified via unique mark"
+              />
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className="btn text-xs" onClick={handleApproveClaimWithHandover}>
+              Confirm Approval & Generate 6-Digit Code
+            </button>
+            <button type="button" className="btn-secondary text-xs" onClick={() => setHandoverTarget(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Secondary filter dropdown */}
+      {filterOptions[tab].length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-navy/70">
+            {tab === 'users' ? 'Role filter:' : 'Status filter:'}
+          </span>
+          {filterOptions[tab].map((opt) => {
+            const label = opt ? opt.replace(/_/g, ' ') : tab === 'users' ? 'All roles' : 'All';
+            return (
+              <button
+                key={opt || 'all'}
+                type="button"
+                aria-pressed={statusFilter === opt}
+                onClick={() => setStatusFilter(opt)}
+                className={`rounded-full border px-3 py-1 capitalize transition ${
+                  statusFilter === opt
+                    ? 'border-navy bg-navy text-white'
+                    : 'border-navy/20 bg-white text-navy/80 hover:border-blue'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Content table / cards */}
       {loading ? (
         <p className="text-sm text-navy/70">Loading {tab}…</p>
+      ) : tab === 'audit' ? (
+        auditLogs.length === 0 ? (
+          <p className="tag text-sm text-navy/70">No audit entries recorded yet.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-navy/15 bg-white">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="border-b border-navy/15 bg-paper">
+                <tr>
+                  <th className="p-3 font-semibold">Timestamp</th>
+                  <th className="p-3 font-semibold">Action</th>
+                  <th className="p-3 font-semibold">Actor Role</th>
+                  <th className="p-3 font-semibold">Severity</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-navy/10">
+                {auditLogs.map((entry) => (
+                  <tr key={entry.id}>
+                    <td className="p-3 whitespace-nowrap text-xs">{entry.createdAt}</td>
+                    <td className="p-3 font-mono text-xs">{entry.action}</td>
+                    <td className="p-3 capitalize">{entry.actorRole}</td>
+                    <td className="p-3">
+                      <Badge
+                        text={entry.severity}
+                        tone={
+                          entry.severity === 'critical'
+                            ? 'danger'
+                            : entry.severity === 'warning'
+                              ? 'warning'
+                              : 'neutral'
+                        }
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
       ) : rows.length === 0 ? (
         <p className="tag text-sm text-navy/70">No records in this queue.</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-navy/15 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-navy/15 bg-paper">
-              <tr>
-                <th className="p-3 font-semibold">Record</th>
-                <th className="p-3 font-semibold">Status</th>
-                <th className="p-3 font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-navy/10">
-              {rows.map((row, idx) => {
-                const itemObj = (row.item as Record<string, unknown> | undefined) ?? row;
-                const id = String(itemObj.id ?? itemObj.uid ?? idx);
-                const label = String(
-                  itemObj.name ??
-                    itemObj.displayName ??
-                    itemObj.rollNumberMasked ??
-                    itemObj.reason ??
-                    id
-                );
-                const status = String(itemObj.status ?? itemObj.accountStatus ?? 'pending');
-                return (
-                  <tr key={id}>
-                    <td className="p-3 font-medium">{label}</td>
-                    <td className="p-3">
-                      <Badge text={status} />
-                    </td>
-                    <td className="p-3">
-                      {tab === 'items' && (
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            className="text-blue underline"
-                            onClick={() =>
-                              postAction(`/api/admin/items/${id}/moderate`, { decision: 'approve' }, 'Approve item')
-                            }
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            className="text-red-700 underline"
-                            onClick={() =>
-                              postAction(`/api/admin/items/${id}/moderate`, { decision: 'reject' }, 'Reject item')
-                            }
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      )}
-                      {tab === 'registrations' && (
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            className="text-blue underline"
-                            onClick={() =>
-                              postAction(
-                                `/api/admin/registration-requests/${id}/review`,
-                                { decision: 'approve' },
-                                'Approve registration'
-                              )
-                            }
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            className="text-red-700 underline"
-                            onClick={() =>
-                              postAction(
-                                `/api/admin/registration-requests/${id}/review`,
-                                { decision: 'reject' },
-                                'Reject registration'
-                              )
-                            }
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      )}
-                      {tab === 'claims' && (
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            className="text-blue underline"
-                            onClick={() =>
-                              postAction(`/api/admin/claims/${id}/decision`, { decision: 'approve' }, 'Approve claim')
-                            }
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            className="text-red-700 underline"
-                            onClick={() =>
-                              postAction(`/api/admin/claims/${id}/decision`, { decision: 'reject' }, 'Reject claim')
-                            }
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      )}
-                      {tab === 'abuse' && (
+        <div className="space-y-3">
+          {rows.map((row, idx) => {
+            const itemObj = (row.item as Record<string, unknown> | undefined) ?? row;
+            const privObj = (row.privateDetails as Record<string, unknown> | undefined) ?? null;
+            const id = String(itemObj.id ?? itemObj.uid ?? idx);
+            const noteVal = notes[id] ?? '';
+
+            if (tab === 'users') {
+              const role = String(itemObj.role ?? 'visitor');
+              const accountStatus = String(itemObj.accountStatus ?? 'active');
+              const studentMeta = itemObj.studentMeta as { rollMasked?: string; department?: string } | null;
+              const adminMeta = itemObj.adminMeta as { permissions?: AdminPermission[] } | null;
+              const isTargetSuper = role === 'super_admin';
+              const isTargetAdmin = role === 'admin';
+
+              return (
+                <div key={id} className="tag flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge text={role} tone={isTargetSuper ? 'danger' : isTargetAdmin ? 'found' : 'neutral'} />
+                      <Badge
+                        text={accountStatus}
+                        tone={accountStatus === 'active' ? 'success' : accountStatus === 'disabled' ? 'danger' : 'warning'}
+                      />
+                    </div>
+                    <h3 className="font-semibold text-navy">
+                      {String(itemObj.displayName || itemObj.email || id)}
+                    </h3>
+                    <p className="text-xs text-navy/65">
+                      {studentMeta?.rollMasked ? `Roll: ${studentMeta.rollMasked} · ${studentMeta.department ?? ''} · ` : ''}
+                      {typeof itemObj.email === 'string' && itemObj.email ? `${itemObj.email} · ` : ''}
+                      UID: <span className="font-mono">{id.slice(0, 12)}…</span>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Super Admin exclusive role management */}
+                    {isSuperAdmin && !isTargetSuper && (
+                      <>
                         <button
                           type="button"
-                          className="text-blue underline"
                           onClick={() =>
-                            postAction(`/api/admin/abuse-reports/${id}/resolve`, { status: 'resolved' }, 'Resolve report')
+                            setPermTarget({
+                              uid: id,
+                              name: String(itemObj.displayName || itemObj.email || id),
+                              isExistingAdmin: isTargetAdmin,
+                              selected:
+                                isTargetAdmin && adminMeta?.permissions?.length
+                                  ? adminMeta.permissions
+                                  : [...ALL_ADMIN_PERMISSIONS],
+                            })
                           }
+                          className="btn-secondary gap-1 py-1 text-xs"
                         >
-                          Resolve
+                          <ShieldCheck size={13} />
+                          {isTargetAdmin ? 'Edit Admin Perms' : 'Make Admin'}
                         </button>
-                      )}
-                      {tab === 'users' && <span className="text-xs text-navy/60">{String(itemObj.role ?? '')}</span>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        {isTargetAdmin && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              runRequest(`/api/superadmin/admins/${id}`, 'DELETE', undefined, 'Revoke Admin')
+                            }
+                            className="btn-secondary gap-1 border-red-200 py-1 text-xs text-red-700 hover:border-red-500"
+                          >
+                            <ShieldOff size={13} />
+                            Revoke Admin
+                          </button>
+                        )}
+                      </>
+                    )}
+
+                    {/* Disable / Enable / Delete (both Admin & Super Admin) */}
+                    {!isTargetSuper && (!isTargetAdmin || isSuperAdmin) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runRequest(
+                            `/api/admin/users/${id}/status`,
+                            'PATCH',
+                            { status: accountStatus === 'disabled' ? 'active' : 'disabled' },
+                            accountStatus === 'disabled' ? 'Enable account' : 'Disable account'
+                          )
+                        }
+                        className="btn-secondary py-1 text-xs"
+                      >
+                        {accountStatus === 'disabled' ? 'Enable' : 'Disable'}
+                      </button>
+                    )}
+                    {!isTargetSuper && !isTargetAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => runRequest(`/api/admin/users/${id}`, 'DELETE', undefined, 'Delete user')}
+                        className="py-1 text-xs font-semibold text-red-700 underline"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div key={id} className="tag space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge text={String(itemObj.status ?? 'pending')} tone="warning" />
+                    {typeof itemObj.kind === 'string' && <Badge text={itemObj.kind} />}
+                    {typeof itemObj.suspicionScore === 'number' && itemObj.suspicionScore > 0 && (
+                      <Badge
+                        text={`Risk ${itemObj.suspicionScore}/100`}
+                        tone={itemObj.suspicionScore >= 40 ? 'danger' : 'warning'}
+                      />
+                    )}
+                  </div>
+                  <span className="font-mono text-[11px] text-navy/50">{id}</span>
+                </div>
+
+                <h3 className="font-semibold text-navy">
+                  {String(
+                    itemObj.name ??
+                      itemObj.fullName ??
+                      itemObj.reason ??
+                      (tab === 'claims' ? `Claim on item ${String(itemObj.itemId ?? '')}` : id)
+                  )}
+                </h3>
+
+                {tab === 'items' && (
+                  <div className="space-y-1 text-xs text-navy/75">
+                    <p>{String(itemObj.publicDescription ?? '')}</p>
+                    <p>
+                      Zone: <strong>{String(itemObj.locationLabel ?? '')}</strong> · Date:{' '}
+                      <strong>{String(itemObj.eventDate ?? '')}</strong>
+                      {itemObj.condition ? ` · Condition: ${String(itemObj.condition)}` : ''}
+                    </p>
+                    {privObj && (
+                      <p className="rounded bg-amber-50 p-2 text-amber-950">
+                        <strong>Private identifying details:</strong> {String(privObj.identifyingDetails ?? '—')}
+                        {privObj.custodyType ? ` · Custody: ${String(privObj.custodyType)}` : ''}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {tab === 'registrations' && (
+                  <p className="text-xs text-navy/75">
+                    Roll: <strong>{String(itemObj.rollNumberMasked ?? '')}</strong> · Dept:{' '}
+                    <strong>{String(itemObj.department ?? '')}</strong> · Batch:{' '}
+                    <strong>{String(itemObj.batchYear ?? '')}</strong> · Phone: ****
+                    {String(itemObj.phoneLast4 ?? '')}
+                  </p>
+                )}
+
+                {tab === 'claims' && (
+                  <div className="space-y-1 text-xs text-navy/80">
+                    {Array.isArray(itemObj.answers) &&
+                      (itemObj.answers as Array<{ prompt: string; answer: string }>).map((a, i) => (
+                        <p key={i} className="rounded bg-paper p-2">
+                          <strong>{a.prompt}:</strong> {a.answer}
+                        </p>
+                      ))}
+                  </div>
+                )}
+
+                {tab === 'abuse' && (
+                  <p className="text-xs text-navy/75">
+                    Target: <span className="font-mono">{String(itemObj.targetType ?? '')}/{String(itemObj.targetId ?? '')}</span> —{' '}
+                    {String(itemObj.details ?? '')}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <input
+                    placeholder="Optional review note…"
+                    value={noteVal}
+                    onChange={(e) => setNotes((prev) => ({ ...prev, [id]: e.target.value }))}
+                    className="field max-w-xs py-1 text-xs"
+                  />
+
+                  {tab === 'items' && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn py-1 text-xs"
+                        onClick={() =>
+                          runRequest(`/api/admin/items/${id}/moderate`, 'POST', { decision: 'approve', note: noteVal || undefined }, 'Approve item')
+                        }
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary py-1 text-xs"
+                        onClick={() =>
+                          runRequest(`/api/admin/items/${id}/moderate`, 'POST', { decision: 'flag', note: noteVal || undefined }, 'Flag item')
+                        }
+                      >
+                        Flag
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary border-red-200 py-1 text-xs text-red-700"
+                        onClick={() =>
+                          runRequest(`/api/admin/items/${id}/moderate`, 'POST', { decision: 'reject', note: noteVal || undefined }, 'Reject item')
+                        }
+                      >
+                        Reject
+                      </button>
+                      <button
+                        type="button"
+                        className="py-1 text-xs underline text-navy/70"
+                        onClick={() =>
+                          runRequest(`/api/admin/items/${id}/moderate`, 'POST', { decision: 'archive', note: noteVal || undefined }, 'Archive item')
+                        }
+                      >
+                        Archive
+                      </button>
+                    </>
+                  )}
+
+                  {tab === 'registrations' && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn py-1 text-xs"
+                        onClick={() =>
+                          runRequest(`/api/admin/registration-requests/${id}/review`, 'POST', { decision: 'approve', note: noteVal || undefined }, 'Approve registration')
+                        }
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary border-red-200 py-1 text-xs text-red-700"
+                        onClick={() =>
+                          runRequest(`/api/admin/registration-requests/${id}/review`, 'POST', { decision: 'reject', note: noteVal || undefined }, 'Reject registration')
+                        }
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+
+                  {tab === 'claims' && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn py-1 text-xs"
+                        onClick={() =>
+                          setHandoverTarget({
+                            claimId: id,
+                            deskId: staffedDesks[0]?.id ?? 'main-gate',
+                            note: noteVal,
+                          })
+                        }
+                      >
+                        Approve & Handover
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary py-1 text-xs"
+                        onClick={() =>
+                          runRequest(`/api/admin/claims/${id}/decision`, 'POST', { decision: 'needs_info', note: noteVal || undefined }, 'Request info')
+                        }
+                      >
+                        Needs Info
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary border-red-200 py-1 text-xs text-red-700"
+                        onClick={() =>
+                          runRequest(`/api/admin/claims/${id}/decision`, 'POST', { decision: 'reject', note: noteVal || undefined }, 'Reject claim')
+                        }
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+
+                  {tab === 'abuse' && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-secondary py-1 text-xs"
+                        onClick={() =>
+                          runRequest(`/api/admin/abuse-reports/${id}/resolve`, 'POST', { status: 'triaging', resolutionNote: noteVal || undefined }, 'Mark triaging')
+                        }
+                      >
+                        Triage
+                      </button>
+                      <button
+                        type="button"
+                        className="btn py-1 text-xs"
+                        onClick={() =>
+                          runRequest(`/api/admin/abuse-reports/${id}/resolve`, 'POST', { status: 'resolved', resolutionNote: noteVal || undefined }, 'Resolve report')
+                        }
+                      >
+                        Resolve
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary py-1 text-xs"
+                        onClick={() =>
+                          runRequest(`/api/admin/abuse-reports/${id}/resolve`, 'POST', { status: 'dismissed', resolutionNote: noteVal || undefined }, 'Dismiss report')
+                        }
+                      >
+                        Dismiss
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
