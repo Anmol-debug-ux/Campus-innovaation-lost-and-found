@@ -1,36 +1,24 @@
 # Next Steps & Handoff Guide
 
-## Ready Decisions / Inputs Needed From Project Owner
+## 1. Enable Services in New Firebase Project (`lostlink-mmmut-2026`)
 
-1. **Dedicated Firebase Project ID:** Create a new Firebase project (e.g., `lostlink-mmmut-prod`, optionally `lostlink-mmmut-dev`) in region `asia-south1` (Mumbai). **Do not reuse** `attendly-d2b67` or `mantrastra-assessment-portal`. Once ready, share the project ID (never paste private keys in chat—place secrets in `.env.local` and Vercel Environment Variables).
-2. **Teammate GitHub Username:** Once your teammate accepts the GitHub collaborator invite, share their `@username` so `.github/CODEOWNERS` can be activated.
-3. **MMMUT Roll-Number Format:** Confirm the exact regex (currently configurable via `STUDENT_ROLL_NUMBER_REGEX`, default `^[A-Z0-9]{6,15}$`).
-4. **Google Maps JS API Key:** Create a referrer-restricted key (Maps JavaScript API only) when ready to replace the `CampusPreview` fallback on the map views.
-5. **Merge Approval:** When you're happy with `feature/backend-core`, approve opening/merging a PR into `develop` so your teammate can branch `feature/lost-found-workflows` directly off the scaffolded app + backend core!
+Open Firebase Console for **`lostlink-mmmut-2026`** (do NOT use `attendly-d2b67` or `mantrastra-assessment-portal`):
+1. **Cloud Firestore:** Enable API & create database (Native mode, **`asia-south1` Mumbai**).
+2. **Authentication:** Enable **Email/Password** and **Phone** providers; add authorized domains (`localhost`, `*.vercel.app`, production domain).
+3. **Cloud Storage:** Create default bucket in **`asia-south1`**.
+4. **Service Account Key:** Project Settings → Service accounts → Generate new private key. Put `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` into local `.env.local` and Vercel Server Environment Variables (**never commit or paste in chat**).
+5. **Cloud Messaging & App Check (optional for launch):** Generate Web Push VAPID key & reCAPTCHA v3 site key.
+6. **Deploy rules & indexes:**
+   ```powershell
+   firebase deploy --only firestore:rules,firestore:indexes,storage:rules --project lostlink-mmmut-2026
+   ```
 
----
+## 2. Optional Google Maps Key (for Live 2D/Satellite Map)
+- Create a key restricted to **HTTP referrers** + **Maps JavaScript API only** (or prototype with the free Maps Demo Key: `https://mapsplatform.google.com/maps-demo-key`).
+- Place it in `.env.local` and Vercel as `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` (and optional `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`).
 
-## Immediate Engineering Actions
-
-1. **Connect Firebase project & deploy rules/indexes:**
-   - Add `.firebaserc` pointing strictly to the dedicated LostLink Firebase project.
-   - Populate `.env.local` from `.env.example` (never commit `.env.local`).
-   - Run `firebase deploy --only firestore:rules,firestore:indexes,storage:rules --project <LOSTLINK_PROJECT_ID>`.
-2. **Add Firebase Emulator rules tests (`@firebase/rules-unit-testing`):**
-   - Test unauthorized reads/writes on `itemsPrivate`, `claims`, `users`, `rollNumberDirectory`, `auditLogs`, and `storage.rules` uploads.
-3. **Teammate workflow implementation (`feature/lost-found-workflows`):**
-   - Build `/explore`, `/item/[id]`, `/report/[type]`, `/claims`, `/api/items/**`, `/api/claims/**`, `/api/matches/**`, `/api/abuse-reports/**`, and `src/components/map/CampusMap.tsx` strictly against `src/types/` and `docs/API_CONTRACT.md`.
-4. **End-to-End & Vercel Deployment (Phase 10–11):**
-   - Connect `Anmol-debug-ux/Campus-innovaation-lost-and-found` to Vercel (`main` → Production, `develop` & PRs → Preview).
-   - Verify live HTTPS URL, headers, `/api/health`, auth flows, and privacy guarantees.
-
----
-
-## Continuation Prompt
-
-```text
-Continue LostLink in C:\Users\anmol.DESKTOP-36NQ6LI\.gemini\antigravity\scratch\Campus-innovaation-lost-and-found on branch feature/backend-core.
-Read PROJECT_PROGRESS.md, TEST_REPORT.md, NEXT_STEPS.md, and docs/API_CONTRACT.md first.
-All backend-core scaffolding, Firebase Admin/Client SDKs, roll-number auth, OTP, audit logs, matching engine, security rules, and 20 unit tests currently pass (typecheck, lint, test, build = exit 0).
-Do not touch attendly-d2b67 or mantrastra-assessment-portal. Do not overwrite teammate-owned paths or force-push.
-```
+## 3. Deploy via Vercel (Your Account)
+1. Import `Anmol-debug-ux/Campus-innovaation-lost-and-found` in Vercel.
+2. Production branch: `main` (merge `feature/backend-core` → `develop` → `main` via PR after review).
+3. Add all variables from `.env.example` (keep server secrets non-`NEXT_PUBLIC_`).
+4. Verify `/api/health`, security headers, auth flows, and privacy checks on the live Vercel URL.

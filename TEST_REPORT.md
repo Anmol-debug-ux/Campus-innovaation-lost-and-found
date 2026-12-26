@@ -3,7 +3,7 @@
 **Last Updated:** 2026-12-26  
 **Branch:** `feature/backend-core`
 
-> Honest reporting policy: Every row below records actual executed commands and exit codes. Nothing is fabricated or assumed passing.
+> Honest reporting policy: Every row records actual executed commands and exit codes. Nothing is fabricated.
 
 ## Automated Checks Executed
 
@@ -11,23 +11,18 @@
 | --- | --- | :---: | --- | --- |
 | Type checking | `npm run typecheck` | `0` | **PASS** | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`) |
 | Lint | `npm run lint` | `0` | **PASS** | `eslint . --max-warnings=0` (0 errors, 0 warnings) |
-| Unit tests | `npm test` | `0` | **PASS** | Vitest `v3.2.7`: **4 test files passed, 20/20 tests passed** (2.70s) |
-| Production build | `npm run build` | `0` | **PASS** | Next.js `15.5.31`: 29/29 static generation pass, all 37 App Router pages/APIs + middleware compiled |
+| Unit tests | `npm test` | `0` | **PASS** | Vitest `v3.2.7`: **5 test files passed, 22/22 tests passed** (4.34s) |
+| Production build | `npm run build` | `0` | **PASS** | Next.js `15.5.31`: 33/33 static generation pass, **53 App Router pages/APIs + middleware** compiled |
 
 ### Passing Vitest Suites
-- `tests/auth/rollNumber.test.ts` (5 tests) — normalization, regex validation, HMAC stability/collision separation, masking, synthetic internal emails
-- `tests/auth/validation.test.ts` (5 tests) — `.strict()` role-spoof rejection, preferences, E.164 phone & strong password rules, visitor email lowercasing, item & claim decision schemas
-- `tests/security/securityHelpers.test.ts` (8 tests) — SVG/HTML/size/MIME upload blocks, JPEG/PNG/PDF magic bytes, safe UUID Storage paths, PII text scrubbing, deep audit summary redaction, suspicious claim heuristics, geo-fuzzing radii & directions URL
-- `tests/workflows/matchingEngine.test.ts` (2 tests) — high-confidence rule-based matching with explanations, never auto-confirms (`status: 'suggested'`), temporal impossibility penalty
+- `tests/auth/rollNumber.test.ts` (5 tests)
+- `tests/auth/validation.test.ts` (5 tests)
+- `tests/security/securityHelpers.test.ts` (8 tests)
+- `tests/workflows/matchingEngine.test.ts` (2 tests)
+- `tests/workflows/duplicateDetection.test.ts` (2 tests)
 
-## Not Yet Run (Blocked on External Resources / Next Phases)
-
-| Suite | Status | Reason |
-| --- | --- | --- |
-| Auth integration (live / emulator) | Not run | Needs dedicated LostLink Firebase project or Emulator suite run |
-| Role / RBAC API integration | Not run | Needs Firebase Auth Emulator / seeded test project |
-| Firestore & Storage Rules tests | Not run | `@firebase/rules-unit-testing` emulator run pending |
-| Notification (FCM push) live test | Not run | Needs VAPID key + dedicated Firebase project |
-| Lost / Found workflow UI & API tests | Not run | Teammate routes (`feature/lost-found-workflows`) not merged yet |
-| Google Maps JS API live test | Not run | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` not configured yet |
-| Vercel Preview / Production smoke test | Not run | Vercel GitHub integration not connected yet |
+## Not Yet Run (Pending Console Activation / External Keys)
+- Live Firestore / Storage / Auth rules deploy & emulator tests (Firestore API not yet enabled on `lostlink-mmmut-2026`).
+- Live student roll-number login, OTP, FCM push, and email verification (awaiting Firebase Console Auth enablement + Service Account key in `.env.local`).
+- Live Google Maps JS API tile rendering (awaiting `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`; `CampusPreview` fallback active).
+- Vercel Preview & Production deployment smoke tests (Vercel project not linked yet).
