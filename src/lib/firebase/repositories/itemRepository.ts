@@ -129,6 +129,7 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
         eventDate: input.eventDate,
         approxTimeSlot: toTimeSlot(input.eventTimeExact),
         attributes: input.attributes ?? {},
+        condition: input.condition ?? null,
         keywords: buildKeywords(input.name, cleanDescription, input.category),
         status: 'pending_review',
         isHighValue,
@@ -173,6 +174,7 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
         eventDate: publicDoc.eventDate,
         approxTimeSlot: publicDoc.approxTimeSlot,
         attributes: publicDoc.attributes,
+        condition: publicDoc.condition ?? null,
         status: publicDoc.status,
         isHighValue: publicDoc.isHighValue,
         createdAt: publicDoc.createdAt,
@@ -203,6 +205,7 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
       if (patch.photos !== undefined) publicPatch.photoUrls = patch.photos;
       if (patch.eventDate !== undefined) publicPatch.eventDate = patch.eventDate;
       if (patch.attributes !== undefined) publicPatch.attributes = patch.attributes;
+      if (patch.condition !== undefined) publicPatch.condition = patch.condition;
 
       if (patch.identifyingDetails !== undefined) {
         privatePatch.identifyingDetails = patch.identifyingDetails.trim();

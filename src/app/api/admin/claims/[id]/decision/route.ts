@@ -128,8 +128,9 @@ export async function POST(
         id,
         status: nextClaimStatus,
         handoverId,
-        // Returned once to authorized admin/review flow to share safely with handover parties.
         handoverCodeIssued: Boolean(verificationCodeForParticipants),
+        // Returned strictly once to the authorized approving admin (only SHA-256 hash is stored).
+        ...(verificationCodeForParticipants ? { handoverCode: verificationCodeForParticipants } : {}),
       },
       { requestId }
     );

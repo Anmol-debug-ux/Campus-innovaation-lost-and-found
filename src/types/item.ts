@@ -47,6 +47,8 @@ export type CustodyType =
 
 export type ContactPreference = 'in_app' | 'email' | 'phone';
 
+export type ItemCondition = 'new' | 'good' | 'fair' | 'damaged';
+
 export interface ItemPhoto {
   url: string;
   storagePath: string;
@@ -75,6 +77,7 @@ export interface PublicItemReport extends AuditMetadata {
   eventDate: string; // YYYY-MM-DD
   approxTimeSlot: TimeSlot;
   attributes: ItemAttributes;
+  condition?: ItemCondition | null;
   status: ItemStatus;
   isHighValue: boolean;
   approvedAt: TimestampISO | null;
@@ -115,6 +118,7 @@ export interface CreateItemInput {
   eventDate: string;
   eventTimeExact?: string | null;
   attributes?: ItemAttributes;
+  condition?: ItemCondition | null;
   isHighValue?: boolean;
   identifyingDetails: string;
   verificationPrompts?: string[];
@@ -131,6 +135,7 @@ export interface UpdateItemInput {
   campusLocationId?: string;
   eventDate?: string;
   attributes?: ItemAttributes;
+  condition?: ItemCondition | null;
   identifyingDetails?: string;
   verificationPrompts?: string[];
   custodyType?: CustodyType | null;

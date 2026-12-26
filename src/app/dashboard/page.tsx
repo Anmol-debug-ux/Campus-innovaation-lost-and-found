@@ -3,11 +3,29 @@ import { redirect } from 'next/navigation';
 import { LogoutButton } from '@/components/auth/LogoutButton';
 import { Badge } from '@/components/ui';
 import { ROLE_LABELS } from '@/config/constants';
-import { isAdminReady } from '@/lib/firebase/admin';
+import { getAdminDb, isAdminReady } from '@/lib/firebase/admin';
 import { firestoreNotificationRepository } from '@/lib/firebase/repositories';
 import { getOptionalSession, loadSafeUserProfile } from '@/server/auth/session';
+import type { PublicItemReport } from '@/types';
 
 export const dynamic = 'force-dynamic';
+
+async function loadMyReports(uid: string): Promise<PublicItemReport[]> {
+  const db = getAdminDb();
+  const privSnap = await db
+    .collection('itemsPrivate')
+    .where('reporterUid', '==', uid)
+    .limit(20)
+    .get();
+  if (privSnap.empty) return [];
+  const pubSnaps = await Promise.all(
+    privSnap.docs.map((d) => db.collection('itemsPublic').doc(d.id).get())
+  );
+  return pubSnaps
+    .filter((s) => s.exists)
+    .map((s) => s.data() as PublicItemReport)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
 
 export default async function DashboardPage() {
   if (!isAdminReady()) {
@@ -15,8 +33,7 @@ export default async function DashboardPage() {
       <div className="wrap space-y-4">
         <h1 className="text-3xl font-extrabold">Dashboard</h1>
         <div className="tag text-sm text-navy/80">
-          Firebase Admin SDK is not connected yet. Add your dedicated LostLink Firebase
-          credentials in <code>.env.local</code> to enable authenticated dashboards.
+          Firebase Admin SDK is not connected yet.
         </div>
       </div>
     );
@@ -27,9 +44,10 @@ export default async function DashboardPage() {
     redirect('/login/student?next=/dashboard');
   }
 
-  const [profile, notifications] = await Promise.all([
+  const [profile, notifications, myReports] = await Promise.all([
     loadSafeUserProfile(session.uid),
     firestoreNotificationRepository.listForUser(session.uid, { limit: 10 }),
+    loadMyReports(session.uid).catch(() => []),
   ]);
 
   return (
@@ -50,12 +68,12 @@ export default async function DashboardPage() {
         <div className="flex flex-wrap gap-2">
           {(session.role === 'admin' || session.role === 'super_admin') && (
             <Link href="/admin" className="btn text-sm">
-              Admin Console
+              Admin Panel
             </Link>
           )}
           {session.role === 'super_admin' && (
             <Link href="/superadmin" className="btn bg-red-900 text-sm hover:bg-red-800">
-              Super Admin
+              Super Admin Panel
             </Link>
           )}
           <LogoutButton />
@@ -74,8 +92,30 @@ export default async function DashboardPage() {
         </Link>
         <Link href="/claims" className="tag hover:border-blue">
           <h2 className="text-lg font-bold">Claims & handovers</h2>
-          <p className="mt-1 text-sm text-navy/70">Track verification and meeting desks.</p>
+          <p className="mt-1 text-sm text-navy/70">Track verification, chat, and desks.</p>
         </Link>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-2xl font-extrabold">My reports</h2>
+        {myReports.length > 0 ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {myReports.map((item) => (
+              <Link key={item.id} href={`/item/${item.id}`} className="tag hover:border-blue">
+                <div className="flex flex-wrap gap-2">
+                  <Badge text={item.kind} />
+                  <Badge text={item.status} tone={item.status === 'approved' ? 'success' : 'warning'} />
+                </div>
+                <h3 className="mt-2 font-semibold">{item.name}</h3>
+                <p className="text-xs text-navy/70">
+                  {item.locationLabel} · {item.eventDate}
+                </p>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="tag text-sm text-navy/70">You have not posted any reports yet.</p>
+        )}
       </section>
 
       <section className="space-y-3">

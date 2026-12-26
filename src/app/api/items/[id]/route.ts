@@ -16,6 +16,7 @@ const patchItemSchema = z
     publicDescription: z.string().trim().min(10).max(1000).optional(),
     campusLocationId: z.string().trim().min(2).max(64).optional(),
     eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    condition: z.enum(['new', 'good', 'fair', 'damaged']).nullable().optional(),
     identifyingDetails: z.string().trim().min(5).max(1000).optional(),
     custodyType: z
       .enum(['with_finder', 'department_office', 'security_desk', 'lost_found_office'])
@@ -77,7 +78,28 @@ export async function PATCH(
     }
 
     const parsed = patchItemSchema.parse(await request.json());
+    const pub = await repo.getPublicById(id);
     const updated = await repo.update(id, parsed);
+
+    const isMaterialEdit = Boolean(
+      parsed.name !== undefined ||
+        parsed.category !== undefined ||
+        parsed.publicDescription !== undefined ||
+        parsed.campusLocationId !== undefined
+    );
+    if (
+      !isAdminRole(session.role) &&
+      isMaterialEdit &&
+      pub &&
+      (pub.status === 'approved' || pub.status === 'matched')
+    ) {
+      await getAdminDb().collection('itemsPublic').doc(id).update({
+        status: 'pending_review',
+        updatedAt: new Date().toISOString(),
+      });
+      updated.status = 'pending_review';
+    }
+
     return okResponse({ item: updated }, { requestId });
   } catch (err) {
     return errorResponse(err, requestId);

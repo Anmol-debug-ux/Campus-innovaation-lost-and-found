@@ -6,7 +6,17 @@ import { CampusMap } from '@/components/map/CampusMap';
 import { DEFAULT_CAMPUS_LOCATIONS, resolveCampusLocationId } from '@/config/campus';
 import { ITEM_CATEGORIES, type PublicItemReport } from '@/types';
 
-export function ExploreClient({ initialItems }: { initialItems: PublicItemReport[] }) {
+export function ExploreClient({
+  initialItems,
+  initialNextCursor = null,
+}: {
+  initialItems: PublicItemReport[];
+  initialNextCursor?: string | null;
+}) {
+  const [items, setItems] = useState<PublicItemReport[]>(initialItems);
+  const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor);
+  const [loadingMore, setLoadingMore] = useState(false);
+
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<'' | 'lost' | 'found'>('');
   const [category, setCategory] = useState('');
@@ -15,9 +25,32 @@ export function ExploreClient({ initialItems }: { initialItems: PublicItemReport
   const [oldestFirst, setOldestFirst] = useState(false);
   const [view, setView] = useState<'map' | 'list' | 'grid'>('map');
 
+  async function loadMore() {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({ cursor: nextCursor, limit: '20' });
+      const res = await fetch(`/api/items?${params.toString()}`);
+      const body = (await res.json()) as {
+        ok: boolean;
+        data?: PublicItemReport[];
+        meta?: { nextCursor?: string | null };
+      };
+      if (res.ok && body.ok && body.data) {
+        setItems((prev) => {
+          const seen = new Set(prev.map((i) => i.id));
+          return [...prev, ...body.data!.filter((i) => !seen.has(i.id))];
+        });
+        setNextCursor(body.meta?.nextCursor ?? null);
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return initialItems
+    return items
       .filter((item) => {
         if (kind && item.kind !== kind) return false;
         if (category && item.category !== category) return false;
@@ -36,7 +69,7 @@ export function ExploreClient({ initialItems }: { initialItems: PublicItemReport
         return true;
       })
       .sort((a, b) => (oldestFirst ? 1 : -1) * a.eventDate.localeCompare(b.eventDate));
-  }, [initialItems, q, kind, category, locationId, from, oldestFirst]);
+  }, [items, q, kind, category, locationId, from, oldestFirst]);
 
   return (
     <div className="wrap space-y-6">
@@ -160,6 +193,19 @@ export function ExploreClient({ initialItems }: { initialItems: PublicItemReport
         <p className="tag text-sm text-navy/75">
           No approved items match your current filters. Clear a filter or post a report.
         </p>
+      )}
+
+      {nextCursor && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="btn-secondary text-sm"
+          >
+            {loadingMore ? 'Loading more…' : 'Load more reports'}
+          </button>
+        </div>
       )}
     </div>
   );

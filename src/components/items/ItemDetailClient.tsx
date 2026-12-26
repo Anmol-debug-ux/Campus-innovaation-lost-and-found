@@ -1,14 +1,15 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui';
 import { CampusMap } from '@/components/map/CampusMap';
 import type { AbuseReason, MatchCandidate, PrivateItemDetails, PublicItemReport } from '@/types';
 
 export function ItemDetailClient({
-  item,
+  item: initialItem,
   privateDetails,
-  matches,
+  matches: initialMatches,
   isOwner,
   isAuthenticated,
 }: {
@@ -18,7 +19,11 @@ export function ItemDetailClient({
   isOwner: boolean;
   isAuthenticated: boolean;
 }) {
+  const router = useRouter();
+  const [item, setItem] = useState(initialItem);
+  const [matches, setMatches] = useState(initialMatches);
   const [claimOpen, setClaimOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [abuseOpen, setAbuseOpen] = useState(false);
   const [answer, setAnswer] = useState('');
   const [abuseReason, setAbuseReason] = useState<AbuseReason>('fake_listing');
@@ -45,18 +50,86 @@ export function ItemDetailClient({
           answers: [{ prompt: prompts[0]!, answer }],
         }),
       });
-      const body = (await res.json()) as { ok: boolean; error?: { message?: string } };
+      const body = (await res.json()) as {
+        ok: boolean;
+        data?: { id?: string };
+        error?: { message?: string };
+      };
       if (!res.ok || !body.ok) {
         setErrorMsg(body.error?.message || 'Unable to submit claim.');
         return;
       }
-      setStatusMsg('Ownership claim submitted. An admin will review your private verification answer.');
+      setStatusMsg('Ownership claim submitted. Track it under Claims & Handovers.');
       setClaimOpen(false);
       setAnswer('');
     } catch {
       setErrorMsg('Network error submitting claim.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function submitEdit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    const fd = new FormData(e.currentTarget);
+    try {
+      const res = await fetch(`/api/items/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: String(fd.get('name') ?? '').trim(),
+          publicDescription: String(fd.get('publicDescription') ?? '').trim(),
+        }),
+      });
+      const body = (await res.json()) as {
+        ok: boolean;
+        data?: { item: PublicItemReport };
+        error?: { message?: string };
+      };
+      if (!res.ok || !body.ok || !body.data) {
+        setErrorMsg(body.error?.message || 'Unable to update report.');
+        return;
+      }
+      setItem(body.data.item);
+      setEditOpen(false);
+      setStatusMsg(
+        body.data.item.status === 'pending_review'
+          ? 'Report updated and sent back for admin re-review.'
+          : 'Report updated.'
+      );
+    } catch {
+      setErrorMsg('Network error updating report.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function archiveReport() {
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/items/${item.id}`, { method: 'DELETE' });
+      const body = (await res.json()) as { ok: boolean; error?: { message?: string } };
+      if (!res.ok || !body.ok) {
+        setErrorMsg(body.error?.message || 'Unable to delete/archive report.');
+        return;
+      }
+      router.push('/dashboard');
+      router.refresh();
+    } catch {
+      setErrorMsg('Network error archiving report.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function dismissMatch(matchId: string) {
+    const res = await fetch(`/api/matches/${matchId}/dismiss`, { method: 'POST' });
+    if (res.ok) {
+      setMatches((prev) => prev.filter((m) => m.id !== matchId));
     }
   }
 
@@ -98,6 +171,7 @@ export function ItemDetailClient({
           <Badge text={item.kind} />
           <Badge text={item.category} tone="neutral" />
           <Badge text={item.status} tone="found" />
+          {item.condition && <Badge text={`Condition: ${item.condition}`} tone="neutral" />}
         </div>
         <h1 className="text-3xl font-extrabold">{item.name}</h1>
         <p className="text-navy/85">{item.publicDescription}</p>
@@ -114,6 +188,7 @@ export function ItemDetailClient({
           {privateDetails.custodyType && (
             <p className="mt-1 text-amber-900">
               Custody: <strong>{privateDetails.custodyType.replace(/_/g, ' ')}</strong>
+              {privateDetails.custodyLocationNote ? ` — ${privateDetails.custodyLocationNote}` : ''}
             </p>
           )}
         </section>
@@ -132,12 +207,54 @@ export function ItemDetailClient({
             Log in to claim
           </a>
         )}
-        {isAuthenticated && (
+        {isOwner && (
+          <>
+            <button type="button" className="btn-secondary" onClick={() => setEditOpen((v) => !v)}>
+              Edit report
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={archiveReport}
+              className="btn-secondary border-red-200 text-red-700 hover:border-red-500"
+            >
+              Archive / Delete report
+            </button>
+          </>
+        )}
+        {isAuthenticated && !isOwner && (
           <button type="button" className="btn-secondary" onClick={() => setAbuseOpen((v) => !v)}>
             Report suspicious listing
           </button>
         )}
       </div>
+
+      {editOpen && isOwner && (
+        <form onSubmit={submitEdit} className="max-w-lg space-y-3 rounded-xl border border-navy/15 bg-white p-5">
+          <h2 className="text-lg font-bold">Edit report</h2>
+          <p className="text-xs text-navy/65">
+            Material edits to approved items automatically return to admin review.
+          </p>
+          <label className="block text-sm font-medium">
+            Title
+            <input name="name" defaultValue={item.name} required minLength={3} className="field mt-1" />
+          </label>
+          <label className="block text-sm font-medium">
+            Public description
+            <textarea
+              name="publicDescription"
+              defaultValue={item.publicDescription}
+              required
+              minLength={10}
+              rows={3}
+              className="field mt-1"
+            />
+          </label>
+          <button type="submit" disabled={busy} className="btn">
+            {busy ? 'Saving…' : 'Save changes'}
+          </button>
+        </form>
+      )}
 
       {claimOpen && (
         <form onSubmit={submitClaim} className="max-w-lg space-y-3 rounded-xl border border-navy/15 bg-white p-5">
@@ -211,7 +328,7 @@ export function ItemDetailClient({
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             {matches.map((m) => (
-              <div key={m.id} className="tag space-y-1">
+              <div key={m.id} className="tag space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <Badge text={`${m.confidence} confidence`} tone={m.confidence === 'high' ? 'success' : 'warning'} />
                   <span className="text-xs font-bold">{m.score}/100</span>
@@ -221,6 +338,15 @@ export function ItemDetailClient({
                     <li key={i}>{ex.label}</li>
                   ))}
                 </ul>
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => dismissMatch(m.id)}
+                    className="text-xs font-semibold text-navy/60 underline hover:text-red-700"
+                  >
+                    Dismiss suggestion
+                  </button>
+                )}
               </div>
             ))}
           </div>

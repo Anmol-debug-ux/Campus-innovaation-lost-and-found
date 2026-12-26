@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Badge } from '@/components/ui';
 import type { ClaimRequest, ClaimSummaryForParticipant } from '@/types';
 
@@ -62,7 +63,12 @@ export function ClaimsClient({
               <div key={c.id} className="tag space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">Item ID: {c.itemId}</span>
-                  <Badge text={c.status} tone="found" />
+                  <div className="flex items-center gap-2">
+                    <Badge text={c.status} tone="found" />
+                    <Link href={`/claims/${c.id}`} className="text-xs font-semibold text-blue underline">
+                      Open chat & details
+                    </Link>
+                  </div>
                 </div>
                 {c.status === 'handover_pending' && (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -96,7 +102,12 @@ export function ClaimsClient({
             {incomingRedacted.map((c) => (
               <div key={c.id} className="tag flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">Item ID: {c.itemId}</span>
-                <Badge text={c.status} tone="neutral" />
+                <div className="flex items-center gap-2">
+                  <Badge text={c.status} tone="neutral" />
+                  <Link href={`/claims/${c.id}`} className="text-xs font-semibold text-blue underline">
+                    Open chat / handover
+                  </Link>
+                </div>
               </div>
             ))}
           </div>
