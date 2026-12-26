@@ -296,8 +296,12 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   return (
     <div className="space-y-5">
       {/* Unified navigation bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div
+          className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0"
+          role="tablist"
+          aria-label="Admin sections"
+        >
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -310,7 +314,9 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                 setError(null);
                 setMessage(null);
               }}
-              className={tab === t.id ? 'btn text-xs sm:text-sm' : 'btn-secondary text-xs sm:text-sm'}
+              className={`shrink-0 whitespace-nowrap ${
+                tab === t.id ? 'btn text-xs sm:text-sm' : 'btn-secondary text-xs sm:text-sm'
+              }`}
             >
               {t.label}
             </button>
@@ -324,7 +330,7 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
             setTab('users');
             setShowAddMember((v) => !v);
           }}
-          className="btn-accent text-xs sm:text-sm"
+          className="btn-accent self-start text-xs sm:self-auto sm:text-sm"
         >
           <UserPlus size={15} />
           Add Member
