@@ -389,7 +389,7 @@ export function ReportForm({ kind }: { kind: ItemKind }) {
               />
             </label>
             <p className="text-[10px] text-amber-900/70">
-              A correct answer is an ownership signal — high-value, suspicious, or competing claims still go to Admin review.
+              Once the owner answers correctly, they can immediately generate a single-use QR code for you to scan and complete handover.
             </p>
           </div>
         ) : (
