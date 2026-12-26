@@ -173,7 +173,7 @@ export async function verifyClaimAnswerSecure(params: {
       };
     }
 
-    // Correct answer: determine whether manual Admin review is required.
+    // Record advisory risk notes for Admin visibility without blocking direct QR handover.
     const reasons: string[] = [];
     if (item.isHighValue) reasons.push('High-value item');
     if (claim.suspicionScore >= SUSPICIOUS_CLAIM_FLAG_THRESHOLD || claim.status === 'flagged') {
@@ -182,12 +182,10 @@ export async function verifyClaimAnswerSecure(params: {
     if (competingPassedOrActive.length > 0) {
       reasons.push('Multiple competing claims on this item');
     }
-    const requiresAdminReview = reasons.length > 0;
+    const requiresAdminReview = false;
     const manualReviewReason = reasons.length > 0 ? reasons.join('; ') : null;
-    const nextWorkflow: ClaimWorkflowStatus = requiresAdminReview
-      ? 'PENDING_ADMIN_REVIEW'
-      : 'READY_FOR_HANDOVER';
-    const nextLegacyStatus = requiresAdminReview ? 'under_review' : 'approved';
+    const nextWorkflow: ClaimWorkflowStatus = 'READY_FOR_HANDOVER';
+    const nextLegacyStatus = 'approved';
 
     tx.set(attemptRef, {
       itemId: claim.itemId,
@@ -288,11 +286,11 @@ export async function verifyClaimAnswerSecure(params: {
     requestId: params.requestId,
   });
 
-  if (txResult.requiresAdminReview) {
+  if (txResult.manualReviewReason) {
     await notifyAdmins({
       type: 'manual_review_required',
-      title: 'Claim requires manual Admin review',
-      body: `Claim on "${item.name}" passed verification but needs review: ${txResult.manualReviewReason}.`,
+      title: 'FYI: Claim verified for QR handover',
+      body: `Claim on "${item.name}" passed Q&A and is ready for QR handover (note: ${txResult.manualReviewReason}).`,
       actionUrl: '/admin',
       entityRef: { type: 'claim', id: params.claimId },
       dedupeKey: `manual_review:${params.claimId}`,
@@ -303,12 +301,8 @@ export async function verifyClaimAnswerSecure(params: {
   await sendNotification({
     recipientUid: params.actorUid,
     type: 'verification_passed',
-    title: txResult.requiresAdminReview
-      ? 'Answer verified — awaiting Admin review'
-      : 'Answer verified — ready for QR handover',
-    body: txResult.requiresAdminReview
-      ? 'Your answer matched! An Admin will review this claim before releasing your handover QR.'
-      : 'Your answer matched! Open your claim page to generate your secure 10-minute handover QR code.',
+    title: 'Answer verified — ready for QR handover',
+    body: 'Your answer matched! Open your claim page to generate your single-use 10-minute handover QR code for the Finder to scan.',
     actionUrl: `/claims/${params.claimId}`,
     entityRef: { type: 'claim', id: params.claimId },
     dedupeKey: `verification_passed:${params.claimId}`,
@@ -322,10 +316,8 @@ export async function verifyClaimAnswerSecure(params: {
     attemptsRemaining: txResult.attemptsRemaining,
     isLocked: false,
     lockedUntilMs: null,
-    requiresAdminReview: txResult.requiresAdminReview,
+    requiresAdminReview: false,
     manualReviewReason: txResult.manualReviewReason,
-    message: txResult.requiresAdminReview
-      ? 'Verification passed. This item requires Admin review before handover QR generation.'
-      : 'Verification passed! You can now generate your single-use handover QR code.',
+    message: 'Verification passed! Generate your single-use handover QR code and show it to the Finder to complete handover.',
   };
 }

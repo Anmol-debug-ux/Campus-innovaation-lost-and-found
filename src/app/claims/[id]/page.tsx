@@ -46,6 +46,7 @@ export default async function ClaimDetailPage({
       itemId={claim.itemId}
       initialStatus={claim.status}
       initialWorkflowStatus={claim.workflowStatus}
+      initialVerificationPassed={Boolean(claim.verificationPassed)}
       answers={isClaimant || isAdmin ? claim.answers : undefined}
       initialMessages={messages}
       initialHandover={handover}

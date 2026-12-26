@@ -6,13 +6,14 @@ import { QrCode, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui';
 import type { ClaimMessage, ClaimWorkflowStatus, HandoverRecord, OwnershipAnswer } from '@/types';
 
-const QR_ELIGIBLE = new Set(['APPROVED', 'READY_FOR_HANDOVER']);
+const QR_ELIGIBLE = new Set(['VERIFICATION_PASSED', 'APPROVED', 'READY_FOR_HANDOVER']);
 
 export function ClaimDetailClient({
   claimId,
   itemId,
   initialStatus,
   initialWorkflowStatus,
+  initialVerificationPassed = false,
   answers,
   initialMessages,
   initialHandover,
@@ -23,6 +24,7 @@ export function ClaimDetailClient({
   itemId: string;
   initialStatus: string;
   initialWorkflowStatus?: ClaimWorkflowStatus;
+  initialVerificationPassed?: boolean;
   answers?: OwnershipAnswer[];
   initialMessages: ClaimMessage[];
   initialHandover: HandoverRecord | null;
@@ -82,7 +84,11 @@ export function ClaimDetailClient({
     workflowStatus !== 'RETURNED' &&
     workflowStatus !== 'CANCELLED' &&
     workflowStatus !== 'REJECTED' &&
-    (QR_ELIGIBLE.has(workflowStatus) ||
+    workflowStatus !== 'PENDING_VERIFICATION' &&
+    workflowStatus !== 'VERIFICATION_FAILED' &&
+    (initialVerificationPassed ||
+      QR_ELIGIBLE.has(workflowStatus) ||
+      workflowStatus === 'PENDING_ADMIN_REVIEW' ||
       (!initialWorkflowStatus && (status === 'approved' || status === 'handover_pending')));
 
   async function submitVerificationAnswer(e: FormEvent) {
@@ -175,7 +181,7 @@ export function ClaimDetailClient({
       setMessages((prev) => [...prev, json.data!]);
       setBody('');
       if (json.data.redacted) {
-        setMsgNotice('Sensitive contact info was automatically redacted until handover approval.');
+        setMsgNotice('Sensitive contact info was automatically redacted for safety.');
       }
     } finally {
       setBusy(false);
@@ -416,7 +422,7 @@ export function ClaimDetailClient({
         <div>
           <h2 className="font-display text-base font-semibold">Moderated claim chat</h2>
           <p className="text-xs text-slate-500">
-            Phone numbers and emails are redacted automatically before admin approval.
+            Phone numbers and emails are redacted automatically in claim chat for safety.
           </p>
         </div>
 

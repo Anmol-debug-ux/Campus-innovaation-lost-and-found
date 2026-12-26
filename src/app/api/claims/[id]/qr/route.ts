@@ -14,7 +14,7 @@ import { AppError } from '@/server/security/errors';
 import { generateHandoverQrToken, QR_TTL_MS } from '@/server/security/qrHandover';
 import type { ClaimRequest, PublicItemReport } from '@/types';
 
-const ELIGIBLE_CLAIM_WORKFLOWS = new Set(['APPROVED', 'READY_FOR_HANDOVER']);
+const ELIGIBLE_CLAIM_WORKFLOWS = new Set(['VERIFICATION_PASSED', 'APPROVED', 'READY_FOR_HANDOVER']);
 const ELIGIBLE_LEGACY_STATUSES = new Set(['approved', 'handover_pending']);
 
 export async function POST(
@@ -48,40 +48,43 @@ export async function POST(
       throw new AppError('CONFLICT', 'This claim is not eligible for a handover QR code.');
     }
 
-    const isEligible =
-      (claim.workflowStatus && ELIGIBLE_CLAIM_WORKFLOWS.has(claim.workflowStatus)) ||
-      (!claim.workflowStatus && ELIGIBLE_LEGACY_STATUSES.has(claim.status));
+    const [itemSnap, secretSnap, siblingsSnap] = await Promise.all([
+      db.collection('itemsPublic').doc(claim.itemId).get(),
+      db.collection('itemVerificationSecrets').doc(claim.itemId).get(),
+      db.collection('claims').where('itemId', '==', claim.itemId).limit(30).get(),
+    ]);
 
-    if (!isEligible) {
-      throw new AppError(
-        'CONFLICT',
-        'Complete verification and any required Admin review before generating a handover QR.'
-      );
-    }
-
-    const itemSnap = await db.collection('itemsPublic').doc(claim.itemId).get();
     if (!itemSnap.exists) throw new AppError('NOT_FOUND', 'Associated item was not found.');
     const item = itemSnap.data() as PublicItemReport;
     if (item.status === 'returned' || item.status === 'archived') {
       throw new AppError('CONFLICT', 'This item has already been returned or archived.');
     }
 
-    // Prevent multiple competing claims from independently generating valid QR codes.
-    const siblingsSnap = await db.collection('claims').where('itemId', '==', claim.itemId).limit(30).get();
-    const conflict = siblingsSnap.docs.find((d) => {
-      if (d.id === claim.id) return false;
-      const other = d.data() as ClaimRequest;
-      return (
-        other.workflowStatus === 'RETURNED' ||
-        other.status === 'completed' ||
-        ((other.workflowStatus === 'READY_FOR_HANDOVER' || other.workflowStatus === 'APPROVED') &&
-          other.id < claim.id)
-      );
-    });
-    if (conflict) {
+    // No extra Admin approval gate before QR handover:
+    // if the item has a Finder Q&A, claimant must pass it; otherwise any active claim may generate a QR.
+    const isEligible =
+      Boolean(claim.verificationPassed) ||
+      (claim.workflowStatus && ELIGIBLE_CLAIM_WORKFLOWS.has(claim.workflowStatus)) ||
+      (!claim.workflowStatus && ELIGIBLE_LEGACY_STATUSES.has(claim.status)) ||
+      !secretSnap.exists;
+
+    if (!isEligible) {
       throw new AppError(
         'CONFLICT',
-        'Another competing claim is currently awaiting Admin resolution for this item.'
+        'Please answer the Finder’s verification question correctly before generating your handover QR.'
+      );
+    }
+
+    // Only block if another claim has ALREADY completed physical handover.
+    const alreadyReturned = siblingsSnap.docs.find((d) => {
+      if (d.id === claim.id) return false;
+      const other = d.data() as ClaimRequest;
+      return other.workflowStatus === 'RETURNED' || other.status === 'completed';
+    });
+    if (alreadyReturned) {
+      throw new AppError(
+        'CONFLICT',
+        'This item has already been handed over to another claimant.'
       );
     }
 
