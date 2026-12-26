@@ -138,12 +138,15 @@ export function LoginForm({
     <div className="wrap max-w-md space-y-5 pb-12 pt-6 sm:pt-8">
       <div className="space-y-3 text-center">
         <h1 className="font-display text-3xl font-light text-navy sm:text-4xl">{cfg.title}</h1>
-        <nav aria-label="Switch login role" className="mx-auto inline-flex flex-wrap justify-center gap-1 rounded-full border border-navy/[0.06] bg-white p-1 shadow-pill text-xs">
+        <nav
+          aria-label="Switch login role"
+          className="no-scrollbar mx-auto inline-flex max-w-full flex-nowrap gap-1 overflow-x-auto rounded-full border border-navy/[0.06] bg-white p-1 text-xs shadow-pill sm:flex-wrap sm:justify-center"
+        >
           {(Object.keys(ROLE_CONFIG) as LoginRoleSlug[]).map((r) => (
             <Link
               key={r}
               href={nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//') ? `/login/${r}?next=${encodeURIComponent(nextPath)}` : `/login/${r}`}
-              className={`rounded-full px-3 py-1.5 font-semibold capitalize transition ${
+              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 font-semibold capitalize transition ${
                 r === role
                   ? 'bg-navy text-white shadow-sm'
                   : 'text-slate-600 hover:bg-paper hover:text-navy'
