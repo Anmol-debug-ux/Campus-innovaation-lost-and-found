@@ -2,7 +2,7 @@ import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { updateAdminPermissionsSchema } from '@/lib/validation/schemas';
 import { writeAuditLog } from '@/server/audit/logger';
 import { setVerifiedCustomClaims } from '@/server/auth/customClaims';
-import { requireRole } from '@/server/auth/session';
+import { invalidateSessionCache, requireRole } from '@/server/auth/session';
 import {
   errorResponse,
   getClientIp,
@@ -49,6 +49,7 @@ export async function PATCH(
       'adminMeta.permissions': permissions,
       updatedAt: now,
     });
+    invalidateSessionCache(uid);
 
     await writeAuditLog({
       actorUid: session.uid,
@@ -108,6 +109,7 @@ export async function DELETE(
       adminMeta: null,
       updatedAt: new Date().toISOString(),
     });
+    invalidateSessionCache(uid);
 
     await writeAuditLog({
       actorUid: session.uid,
