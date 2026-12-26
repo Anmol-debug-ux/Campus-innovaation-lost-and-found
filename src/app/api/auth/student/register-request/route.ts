@@ -52,12 +52,30 @@ export async function POST(request: Request) {
     if (isPreAuthorized) {
       const internalEmail = buildSyntheticStudentEmail(rollHmac);
       const auth = getAdminAuth();
-      const userRecord = await auth.createUser({
-        email: internalEmail,
-        password: parsed.password,
-        displayName: parsed.fullName,
-        emailVerified: true, // internal synthetic email; mobile OTP enforces real verification
-      });
+      let userRecord;
+      try {
+        userRecord = await auth.createUser({
+          email: internalEmail,
+          password: parsed.password,
+          displayName: parsed.fullName,
+          emailVerified: true, // internal synthetic email; mobile OTP enforces real verification
+        });
+      } catch (authErr) {
+        const code = (authErr as { code?: string })?.code;
+        if (code === 'auth/email-already-exists') {
+          throw new AppError(
+            'CONFLICT',
+            'A student account already exists for this roll number.'
+          );
+        }
+        if (code === 'auth/invalid-password') {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            'Password does not meet security requirements.'
+          );
+        }
+        throw authErr;
+      }
 
       await setVerifiedCustomClaims(userRecord.uid, {
         role: 'student',
@@ -112,7 +130,19 @@ export async function POST(request: Request) {
       );
     }
 
-    // Not pre-authorized: queue for manual admin review without exposing eligibility list.
+    // Not pre-authorized: prevent duplicate pending requests, then queue for manual admin review.
+    const existingPendingSnap = await db
+      .collection('registrationRequests')
+      .where('rollHmac', '==', rollHmac)
+      .limit(10)
+      .get();
+    if (existingPendingSnap.docs.some((d) => d.data().status === 'pending')) {
+      throw new AppError(
+        'CONFLICT',
+        'A pending registration request already exists for this roll number.'
+      );
+    }
+
     const reqRef = db.collection('registrationRequests').doc();
     await reqRef.set({
       id: reqRef.id,
