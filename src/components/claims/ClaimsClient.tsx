@@ -35,11 +35,18 @@ export function ClaimsClient({
 
   return (
     <div className="wrap space-y-8">
-      <div>
-        <h1 className="text-3xl font-extrabold">Claims & handovers</h1>
-        <p className="mt-1 text-sm text-navy/75">
-          Private ownership proofs are visible only to the claimant and authorized reviewers.
-        </p>
+      <div className="bento flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-light text-navy sm:text-4xl">
+            Claims &amp; handovers
+          </h1>
+          <p className="mt-1 text-xs text-slate-500">
+            Private ownership proofs stay hidden from other users. Use QR handover when meeting in person.
+          </p>
+        </div>
+        <Link href="/handover/scan" className="btn-accent text-xs">
+          Scan Owner QR (Finder)
+        </Link>
       </div>
 
       {error && (

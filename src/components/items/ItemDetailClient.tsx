@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui';
 import { CampusMap } from '@/components/map/CampusMap';
@@ -24,47 +25,153 @@ export function ItemDetailClient({
   const [matches, setMatches] = useState(initialMatches);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [claimOpen, setClaimOpen] = useState(false);
+  const [qaOpen, setQaOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [abuseOpen, setAbuseOpen] = useState(false);
   const [answer, setAnswer] = useState('');
+  const [qaMeta, setQaMeta] = useState<{
+    hasQuestion: boolean;
+    question: string | null;
+    attemptsRemaining: number;
+    isLocked: boolean;
+    lockedUntilMs: number | null;
+  } | null>(null);
+  const [newQuestion, setNewQuestion] = useState('');
+  const [newAnswer, setNewAnswer] = useState('');
+  const [claimSuccessId, setClaimSuccessId] = useState<string | null>(null);
   const [abuseReason, setAbuseReason] = useState<AbuseReason>('fake_listing');
   const [abuseDetails, setAbuseDetails] = useState('');
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const prompts = privateDetails?.verificationPrompts?.length
-    ? privateDetails.verificationPrompts
-    : ['Describe a unique mark, serial detail, or hidden content only the owner knows.'];
+  useEffect(() => {
+    if (item.kind !== 'found') return;
+    let active = true;
+    fetch(`/api/items/${item.id}/verification-question`)
+      .then((r) => r.json())
+      .then((b: { ok: boolean; data?: typeof qaMeta }) => {
+        if (active && b.ok && b.data) {
+          setQaMeta(b.data);
+          if (b.data.question) setNewQuestion(b.data.question);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [item.id, item.kind]);
+
+  const prompts = qaMeta?.question
+    ? [qaMeta.question]
+    : privateDetails?.verificationPrompts?.length
+      ? privateDetails.verificationPrompts
+      : ['Describe a unique mark, serial detail, or hidden content only the owner knows.'];
 
   async function submitClaim(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setErrorMsg(null);
     setStatusMsg(null);
+    setClaimSuccessId(null);
     try {
       const res = await fetch('/api/claims', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           itemId: item.id,
+          ...(qaMeta?.hasQuestion ? { verificationAnswer: answer } : {}),
           answers: [{ prompt: prompts[0]!, answer }],
         }),
       });
       const body = (await res.json()) as {
         ok: boolean;
-        data?: { id?: string };
+        data?: {
+          id?: string;
+          verification?: {
+            passed: boolean;
+            message: string;
+            attemptsRemaining: number;
+            isLocked: boolean;
+            lockedUntilMs: number | null;
+          } | null;
+        };
         error?: { message?: string };
       };
       if (!res.ok || !body.ok) {
         setErrorMsg(body.error?.message || 'Unable to submit claim.');
         return;
       }
-      setStatusMsg('Ownership claim submitted. Track it under Claims & Handovers.');
+
+      if (body.data?.id) setClaimSuccessId(body.data.id);
+
+      const ver = body.data?.verification;
+      if (ver) {
+        setQaMeta((prev) =>
+          prev
+            ? {
+                ...prev,
+                attemptsRemaining: ver.attemptsRemaining,
+                isLocked: ver.isLocked,
+                lockedUntilMs: ver.lockedUntilMs,
+              }
+            : prev
+        );
+        if (!ver.passed) {
+          setErrorMsg(ver.message);
+          setAnswer('');
+          return;
+        }
+        setStatusMsg(ver.message);
+      } else {
+        setStatusMsg('Ownership claim submitted. Track it under Claims & Handovers.');
+      }
       setClaimOpen(false);
       setAnswer('');
     } catch {
       setErrorMsg('Network error submitting claim.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitUpdateQA(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const res = await fetch(`/api/items/${item.id}/verification`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          verificationQuestion: newQuestion,
+          verificationAnswer: newAnswer,
+        }),
+      });
+      const body = (await res.json()) as {
+        ok: boolean;
+        data?: { question: string; invalidatedClaimsCount: number };
+        error?: { message?: string };
+      };
+      if (!res.ok || !body.ok || !body.data) {
+        setErrorMsg(body.error?.message || 'Could not update verification Q&A.');
+        return;
+      }
+      setQaMeta((prev) => ({
+        hasQuestion: true,
+        question: body.data!.question,
+        attemptsRemaining: prev?.attemptsRemaining ?? 3,
+        isLocked: false,
+        lockedUntilMs: null,
+      }));
+      setNewAnswer('');
+      setQaOpen(false);
+      setStatusMsg(
+        body.data.invalidatedClaimsCount > 0
+          ? `Verification Q&A updated. ${body.data.invalidatedClaimsCount} pending verification claim(s) were cancelled and audited.`
+          : 'Verification Q&A updated securely.'
+      );
     } finally {
       setBusy(false);
     }
@@ -200,6 +307,7 @@ export function ItemDetailClient({
 
         <div className={`space-y-3 ${item.photoUrls?.length > 0 ? 'md:col-span-7' : 'md:col-span-12'}`}>
           <div className="flex flex-wrap gap-2">
+            {item.reportCode && <Badge text={item.reportCode} tone="neutral" />}
             <Badge text={item.kind} />
             <Badge text={item.category} tone="neutral" />
             <Badge text={item.status} tone={item.status === 'approved' ? 'success' : 'warning'} />
@@ -245,6 +353,11 @@ export function ItemDetailClient({
             <button type="button" className="btn-secondary" onClick={() => setEditOpen((v) => !v)}>
               Edit report
             </button>
+            {item.kind === 'found' && (
+              <button type="button" className="btn-secondary" onClick={() => setQaOpen((v) => !v)}>
+                Update Verification Q&amp;A
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
@@ -289,27 +402,81 @@ export function ItemDetailClient({
         </form>
       )}
 
-      {claimOpen && (
-        <form onSubmit={submitClaim} className="max-w-lg space-y-3 rounded-xl border border-navy/15 bg-white p-5">
-          <h2 className="text-lg font-bold">Ownership verification</h2>
-          <label className="block text-sm font-medium">
-            {prompts[0]}
-            <textarea
+      {qaOpen && isOwner && item.kind === 'found' && (
+        <form onSubmit={submitUpdateQA} className="bento max-w-lg space-y-3 border-amber-300 bg-amber-50/40">
+          <h2 className="font-display text-lg font-semibold text-amber-950">Update Verification Q&amp;A</h2>
+          <p className="text-xs text-amber-900">
+            Changing this after claims begin cancels pending verification sessions and logs an audit entry.
+          </p>
+          <label className="block text-xs font-semibold text-amber-950">
+            Question
+            <input
               required
-              minLength={5}
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
+              minLength={8}
+              maxLength={200}
+              value={newQuestion}
+              onChange={(e) => setNewQuestion(e.target.value)}
               className="field mt-1"
-              rows={3}
             />
           </label>
-          <p className="text-xs text-navy/65">
-            Your answer is stored privately and visible only to you and authorized reviewers.
-          </p>
-          <button type="submit" disabled={busy} className="btn">
-            {busy ? 'Submitting…' : 'Submit claim'}
+          <label className="block text-xs font-semibold text-amber-950">
+            New correct answer (hashed server-side)
+            <input
+              required
+              type="password"
+              minLength={2}
+              maxLength={100}
+              value={newAnswer}
+              onChange={(e) => setNewAnswer(e.target.value)}
+              className="field mt-1"
+            />
+          </label>
+          <button type="submit" disabled={busy} className="btn-accent text-xs">
+            Save Verification Q&amp;A
           </button>
         </form>
+      )}
+
+      {claimOpen && (
+        <form onSubmit={submitClaim} className="bento max-w-lg space-y-3">
+          <h2 className="font-display text-lg font-semibold">Ownership verification</h2>
+          {qaMeta?.hasQuestion && (
+            <p className="text-xs font-semibold text-amber-700">
+              Attempts remaining: {qaMeta.attemptsRemaining}/3
+              {qaMeta.isLocked ? ' · Temporarily locked (30 min)' : ''}
+            </p>
+          )}
+          <label className="block text-sm font-medium">
+            {prompts[0]}
+            <input
+              required
+              minLength={2}
+              maxLength={120}
+              disabled={Boolean(qaMeta?.isLocked)}
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              className="field mt-1.5"
+              placeholder={qaMeta?.hasQuestion ? 'Type your answer (case-insensitive)…' : 'Describe proof…'}
+            />
+          </label>
+          <p className="text-xs text-slate-500">
+            Checked securely on the backend. We never reveal whether an answer is close or show the expected answer.
+          </p>
+          <button type="submit" disabled={busy || Boolean(qaMeta?.isLocked)} className="btn">
+            {busy ? 'Verifying…' : 'Submit claim & verify'}
+          </button>
+        </form>
+      )}
+
+      {claimSuccessId && (
+        <div className="bento flex flex-wrap items-center justify-between gap-3 border-emerald-300 bg-emerald-50/70">
+          <p className="text-xs font-semibold text-emerald-950">
+            Track verification status, chat, or generate your handover QR on your claim page.
+          </p>
+          <Link href={`/claims/${claimSuccessId}`} className="btn text-xs">
+            Open Claim #{claimSuccessId.slice(0, 8)}
+          </Link>
+        </div>
       )}
 
       {abuseOpen && (

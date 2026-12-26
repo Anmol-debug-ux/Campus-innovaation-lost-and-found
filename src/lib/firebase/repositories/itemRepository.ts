@@ -6,6 +6,11 @@ import { AppError } from '@/server/security/errors';
 import { fuzzPublicCoordinates } from '@/server/security/geo';
 import { scrubSensitiveText } from '@/server/security/piiScrubber';
 import {
+  generateReportCode,
+  hashVerificationAnswer,
+  validateVerificationQA,
+} from '@/server/security/verificationAnswer';
+import {
   PUBLIC_VISIBLE_STATUSES,
   type CreateItemInput,
   type ItemFilterParams,
@@ -122,6 +127,7 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
       const pubRef = db.collection('itemsPublic').doc();
       const privRef = db.collection('itemsPrivate').doc(pubRef.id);
       const now = new Date().toISOString();
+      const reportCode = generateReportCode();
       const isHighValue = Boolean(input.isHighValue);
       const cleanDescription = scrubSensitiveText(input.publicDescription).sanitized;
       const approxGeo = fuzzPublicCoordinates({
@@ -130,8 +136,14 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
         isHighValue,
       });
 
+      const hasQA = Boolean(input.verificationQuestion && input.verificationAnswer);
+      const qaValidated = hasQA
+        ? validateVerificationQA(input.verificationQuestion!, input.verificationAnswer!)
+        : null;
+
       const publicDoc: PublicItemReport & { keywords: string[] } = {
         id: pubRef.id,
+        reportCode,
         kind: input.kind,
         name: input.name.trim(),
         category: input.category,
@@ -147,6 +159,9 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
         keywords: buildKeywords(input.name, cleanDescription, input.category),
         status: 'pending_review',
         isHighValue,
+        hasVerificationQuestion: Boolean(qaValidated),
+        returnedAt: null,
+        resolvedByFoundItemId: null,
         createdAt: now,
         updatedAt: now,
         approvedAt: null,
@@ -154,11 +169,16 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
 
       const privateDoc: PrivateItemDetails = {
         itemId: pubRef.id,
+        reportCode,
         reporterUid,
         reporterRole: actorRole,
         exactGeo: input.exactGeo ?? null,
         identifyingDetails: input.identifyingDetails.trim(),
-        verificationPrompts: input.verificationPrompts ?? [],
+        verificationPrompts: qaValidated
+          ? [qaValidated.question]
+          : input.verificationPrompts ?? [],
+        verificationVersion: qaValidated ? 1 : 0,
+        duplicateWarnings: input.duplicateWarnings ?? [],
         custodyType: input.custodyType ?? null,
         custodyLocationNote: input.custodyLocationNote ?? null,
         contactPreference: input.contactPreference ?? 'in_app',
@@ -169,14 +189,28 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
         abuseReportCount: 0,
       };
 
-      // Atomic public/private split write so neither document exists without its pair.
+      // Atomic public/private split write (+ server-only salted Q&A secret doc).
       const batch = db.batch();
       batch.set(pubRef, publicDoc);
       batch.set(privRef, privateDoc);
+      if (qaValidated) {
+        const { salt, hash } = hashVerificationAnswer(qaValidated.normalizedAnswer);
+        batch.set(db.collection('itemVerificationSecrets').doc(pubRef.id), {
+          itemId: pubRef.id,
+          ownerUid: reporterUid,
+          question: qaValidated.question,
+          answerSalt: salt,
+          answerHash: hash,
+          version: 1,
+          updatedAt: now,
+          updatedByUid: reporterUid,
+        });
+      }
       await batch.commit();
 
       const publicResult: PublicItemReport = {
         id: publicDoc.id,
+        reportCode: publicDoc.reportCode,
         kind: publicDoc.kind,
         name: publicDoc.name,
         category: publicDoc.category,
@@ -191,6 +225,9 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
         condition: publicDoc.condition ?? null,
         status: publicDoc.status,
         isHighValue: publicDoc.isHighValue,
+        hasVerificationQuestion: publicDoc.hasVerificationQuestion,
+        returnedAt: null,
+        resolvedByFoundItemId: null,
         createdAt: publicDoc.createdAt,
         updatedAt: publicDoc.updatedAt,
         approvedAt: publicDoc.approvedAt,

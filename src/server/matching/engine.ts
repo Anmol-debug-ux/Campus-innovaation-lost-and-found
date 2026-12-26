@@ -9,7 +9,7 @@ import {
   type PublicItemReport,
 } from '@/types';
 
-export const MATCHING_ENGINE_VERSION = 'rule-v1';
+export const MATCHING_ENGINE_VERSION = 'rule-v2';
 
 const STOP_WORDS = new Set([
   'the', 'a', 'an', 'in', 'on', 'at', 'of', 'to', 'for', 'with', 'near',
@@ -146,6 +146,17 @@ export function scoreLostFoundPair(
   const { score: dateScore, diffDays } = computeDateScore(lost.eventDate, found.eventDate);
   const { score: attributeScore, matched: matchedAttrs } = computeAttributeScore(lost, found);
 
+  const colorA = lost.attributes.color?.trim().toLowerCase();
+  const colorB = found.attributes.color?.trim().toLowerCase();
+  const colorScore = colorA && colorB ? (colorA === colorB ? 100 : 0) : 35;
+
+  const brandA = lost.attributes.brand?.trim().toLowerCase();
+  const brandB = found.attributes.brand?.trim().toLowerCase();
+  const brandScore = brandA && brandB ? (brandA === brandB ? 100 : 0) : 35;
+
+  // Combine description & title similarity cleanly when using the 20% text weight.
+  const combinedTextScore = Math.round(nameScore * 0.55 + descScore * 0.45);
+
   const breakdown: MatchScoreBreakdown = {
     category: categoryScore,
     name: nameScore,
@@ -153,15 +164,27 @@ export function scoreLostFoundPair(
     location: locationScore,
     date: dateScore,
     attributes: attributeScore,
+    color: colorScore,
+    brand: brandScore,
   };
 
+  const usesSplitColorBrand =
+    weights.color !== undefined || weights.brand !== undefined;
+
   const totalScore = Math.round(
-    breakdown.category * weights.category +
-      breakdown.name * weights.name +
-      breakdown.description * weights.description +
-      breakdown.location * weights.location +
-      breakdown.date * weights.date +
-      breakdown.attributes * weights.attributes
+    usesSplitColorBrand
+      ? breakdown.category * weights.category +
+          colorScore * (weights.color ?? 0) +
+          breakdown.location * weights.location +
+          combinedTextScore * weights.description +
+          breakdown.date * weights.date +
+          brandScore * (weights.brand ?? 0)
+      : breakdown.category * weights.category +
+          breakdown.name * weights.name +
+          breakdown.description * weights.description +
+          breakdown.location * weights.location +
+          breakdown.date * weights.date +
+          breakdown.attributes * weights.attributes
   );
 
   const explanations: MatchExplanation[] = [];

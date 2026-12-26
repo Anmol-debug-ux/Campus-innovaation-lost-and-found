@@ -2,12 +2,21 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { UserPlus, ShieldCheck, ShieldOff } from 'lucide-react';
+import { AdminAnalyticsPanel, type AnalyticsApiData } from '@/components/admin/AdminAnalyticsPanel';
 import { Badge } from '@/components/ui';
 import { DEFAULT_CAMPUS_LOCATIONS } from '@/config/campus';
 import { ALL_ADMIN_PERMISSIONS } from '@/config/constants';
 import type { AdminPermission, AuditLogEntry } from '@/types';
 
-type ConsoleTab = 'items' | 'claims' | 'registrations' | 'users' | 'abuse' | 'audit';
+type ConsoleTab =
+  | 'items'
+  | 'claims'
+  | 'matches'
+  | 'analytics'
+  | 'registrations'
+  | 'users'
+  | 'abuse'
+  | 'audit';
 
 interface ApiListResponse {
   ok: boolean;
@@ -42,6 +51,8 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsApiData | null>(null);
+  const [remindersBusy, setRemindersBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,15 +83,32 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   const loadTab = useCallback(async (nextTab: ConsoleTab, status: string) => {
     setLoading(true);
     setError(null);
-    const endpointMap: Record<Exclude<ConsoleTab, 'audit'>, string> = {
+    const endpointMap: Record<Exclude<ConsoleTab, 'audit' | 'analytics'>, string> = {
       items: `/api/admin/items/queue?status=${encodeURIComponent(status || 'pending_review')}`,
       claims: status ? `/api/admin/claims/queue?status=${encodeURIComponent(status)}` : '/api/admin/claims/queue',
+      matches: '/api/admin/matches',
       registrations: `/api/admin/registration-requests?status=${encodeURIComponent(status || 'pending')}`,
       users: status ? `/api/admin/users?role=${encodeURIComponent(status)}` : '/api/admin/users',
       abuse: `/api/admin/abuse-reports?status=${encodeURIComponent(status || 'open')}`,
     };
 
     try {
+      if (nextTab === 'analytics') {
+        const res = await fetch('/api/admin/analytics');
+        const body = (await res.json()) as {
+          ok: boolean;
+          data?: AnalyticsApiData;
+          error?: { message?: string; details?: Record<string, string[]> };
+        };
+        if (!res.ok || !body.ok || !body.data) {
+          setAnalytics(null);
+          setError(formatApiError(body.error, 'Unable to load analytics.'));
+          return;
+        }
+        setAnalytics(body.data);
+        return;
+      }
+
       if (nextTab === 'audit') {
         const res = await fetch('/api/superadmin/audit-logs?limit=50');
         const body = (await res.json()) as {
@@ -235,6 +263,8 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
     { id: 'registrations', label: 'Registration Requests' },
     { id: 'items', label: 'Item Reports' },
     { id: 'claims', label: 'Claims' },
+    { id: 'matches', label: 'Matches' },
+    { id: 'analytics', label: 'Analytics' },
     { id: 'abuse', label: 'Abuse Reports' },
     ...(isSuperAdmin ? [{ id: 'audit' as const, label: 'Audit Logs' }] : []),
   ];
@@ -244,9 +274,34 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
     registrations: ['pending', 'approved', 'rejected'],
     items: ['pending_review', 'flagged', 'approved', 'rejected', 'archived'],
     claims: ['', 'submitted', 'flagged', 'under_review', 'needs_info', 'handover_pending', 'completed', 'rejected'],
+    matches: [],
+    analytics: [],
     abuse: ['open', 'triaging', 'resolved', 'dismissed'],
     audit: [],
   };
+
+  async function handleRunReminders() {
+    setRemindersBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch('/api/admin/reminders/run', { method: 'POST' });
+      const body = (await res.json()) as {
+        ok: boolean;
+        data?: { claimsPending24h: number; foundUnclaimed7d: number; foundUnclaimed15d: number; lostInactive30d: number };
+        error?: { message?: string };
+      };
+      if (!res.ok || !body.ok || !body.data) {
+        setError(body.error?.message || 'Unable to run reminders.');
+        return;
+      }
+      setMessage(
+        `Reminders sent — Claims >24h: ${body.data.claimsPending24h}, Found >7d: ${body.data.foundUnclaimed7d}, Found >15d: ${body.data.foundUnclaimed15d}, Lost >30d: ${body.data.lostInactive30d}.`
+      );
+    } finally {
+      setRemindersBusy(false);
+    }
+  }
 
   const staffedDesks = DEFAULT_CAMPUS_LOCATIONS.filter((l) => l.isStaffedHandoverSpot);
 
@@ -504,6 +559,52 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
       {/* Content table / cards */}
       {loading ? (
         <p className="text-sm text-navy/70">Loading {tab}…</p>
+      ) : tab === 'analytics' ? (
+        <AdminAnalyticsPanel
+          analytics={analytics}
+          onRunReminders={handleRunReminders}
+          remindersBusy={remindersBusy}
+        />
+      ) : tab === 'matches' ? (
+        rows.length === 0 ? (
+          <p className="bento text-sm text-slate-500">
+            No suggested Lost–Found matches recorded yet. Approve Lost &amp; Found reports to generate matches automatically.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {rows.map((m, idx) => (
+              <div key={String(m.id ?? idx)} className="bento space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      text={`${String(m.confidence ?? 'low')} confidence`}
+                      tone={m.confidence === 'high' ? 'success' : 'warning'}
+                    />
+                    <span className="font-mono text-xs font-bold text-navy">
+                      {String(m.score ?? 0)}/100
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-400">
+                    Suggestion only — never auto-confirmed
+                  </span>
+                </div>
+                <p className="text-sm font-semibold text-navy">
+                  Lost: {String(m.lostItemName ?? '')}{' '}
+                  <span className="text-xs font-normal text-slate-500">({String(m.lostLocation ?? '')})</span>
+                  {' '}↔ Found: {String(m.foundItemName ?? '')}{' '}
+                  <span className="text-xs font-normal text-slate-500">({String(m.foundLocation ?? '')})</span>
+                </p>
+                {Array.isArray(m.explanations) && (
+                  <ul className="list-disc pl-4 text-xs text-slate-600">
+                    {(m.explanations as Array<{ label?: string }>).map((ex, i) => (
+                      <li key={i}>{ex.label ?? ''}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        )
       ) : tab === 'audit' ? (
         auditLogs.length === 0 ? (
           <p className="tag text-sm text-navy/70">No audit entries recorded yet.</p>
@@ -652,7 +753,10 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               <div key={id} className="tag space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge text={String(itemObj.status ?? 'pending')} tone="warning" />
+                    <Badge text={String(itemObj.workflowStatus ?? itemObj.status ?? 'pending')} tone="warning" />
+                    {typeof itemObj.reportCode === 'string' && (
+                      <Badge text={itemObj.reportCode} tone="neutral" />
+                    )}
                     {typeof itemObj.kind === 'string' && <Badge text={itemObj.kind} />}
                     {typeof itemObj.suspicionScore === 'number' && itemObj.suspicionScore > 0 && (
                       <Badge
@@ -697,6 +801,20 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                       <strong className="text-navy">{String(itemObj.eventDate ?? '')}</strong>
                       {itemObj.condition ? ` · Condition: ${String(itemObj.condition)}` : ''}
                     </p>
+                    {privObj && Array.isArray(privObj.duplicateWarnings) && privObj.duplicateWarnings.length > 0 && (
+                      <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-amber-950">
+                        <strong className="block">
+                          Duplicate warning(s) ({privObj.duplicateWarnings.length}) — review carefully (not auto-rejected):
+                        </strong>
+                        <ul className="mt-1 list-disc pl-4 text-[11px]">
+                          {(privObj.duplicateWarnings as Array<{ name?: string; similarity?: number; locationLabel?: string }>).map((d, dIdx) => (
+                            <li key={dIdx}>
+                              {d.name ?? 'Report'} ({d.similarity ?? 0}% similar) — {d.locationLabel ?? ''}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     {privObj && (
                       <p className="rounded-2xl bg-amber-50 p-3 text-amber-950">
                         <strong>Private identifying details:</strong> {String(privObj.identifyingDetails ?? '—')}
@@ -716,10 +834,15 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                 )}
 
                 {tab === 'claims' && (
-                  <div className="space-y-1 text-xs text-navy/80">
+                  <div className="space-y-1.5 text-xs text-slate-600">
+                    {typeof itemObj.needsManualReviewReason === 'string' && itemObj.needsManualReviewReason && (
+                      <p className="rounded-2xl border border-rose-200 bg-rose-50 px-3 py-2 font-medium text-rose-800">
+                        Manual review reason: {itemObj.needsManualReviewReason}
+                      </p>
+                    )}
                     {Array.isArray(itemObj.answers) &&
                       (itemObj.answers as Array<{ prompt: string; answer: string }>).map((a, i) => (
-                        <p key={i} className="rounded bg-paper p-2">
+                        <p key={i} className="rounded-2xl bg-paper p-2.5">
                           <strong>{a.prompt}:</strong> {a.answer}
                         </p>
                       ))}

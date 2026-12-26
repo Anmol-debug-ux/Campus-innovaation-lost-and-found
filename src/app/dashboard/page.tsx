@@ -81,18 +81,22 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <Link href="/report/lost" className="tag hover:border-blue">
-          <h2 className="text-lg font-bold">Report lost item</h2>
-          <p className="mt-1 text-sm text-navy/70">Post a protected lost report.</p>
+      <section className="grid gap-3 sm:grid-cols-4">
+        <Link href="/report/lost" className="tag">
+          <h2 className="text-base font-semibold">Report lost item</h2>
+          <p className="mt-1 text-xs text-slate-500">Post a protected lost report.</p>
         </Link>
-        <Link href="/report/found" className="tag hover:border-blue">
-          <h2 className="text-lg font-bold">Report found item</h2>
-          <p className="mt-1 text-sm text-navy/70">Help return an item safely.</p>
+        <Link href="/report/found" className="tag">
+          <h2 className="text-base font-semibold">Report found item</h2>
+          <p className="mt-1 text-xs text-slate-500">Add a hidden Q&amp;A check.</p>
         </Link>
-        <Link href="/claims" className="tag hover:border-blue">
-          <h2 className="text-lg font-bold">Claims & handovers</h2>
-          <p className="mt-1 text-sm text-navy/70">Track verification, chat, and desks.</p>
+        <Link href="/claims" className="tag">
+          <h2 className="text-base font-semibold">Claims &amp; QR</h2>
+          <p className="mt-1 text-xs text-slate-500">Track verification, chat &amp; QR.</p>
+        </Link>
+        <Link href="/handover/scan" className="tag border-amber-300/60 bg-amber-50/40">
+          <h2 className="text-base font-semibold text-amber-950">Scan Handover QR</h2>
+          <p className="mt-1 text-xs text-amber-900/75">Finder camera verification.</p>
         </Link>
       </section>
 

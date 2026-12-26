@@ -11,6 +11,8 @@ export interface MatchScoreBreakdown {
   location: number; // 0-100
   date: number; // 0-100
   attributes: number; // 0-100
+  color?: number; // 0-100
+  brand?: number; // 0-100
 }
 
 export interface MatchingWeightsConfig {
@@ -20,15 +22,23 @@ export interface MatchingWeightsConfig {
   location: number;
   date: number;
   attributes: number;
+  color?: number;
+  brand?: number;
 }
 
+/**
+ * Smart rule-based weights matching LostLink specification:
+ * Category 25%, Colour 20%, Location 20%, Description+Name 20%, Date 10%, Brand 5%.
+ */
 export const DEFAULT_MATCHING_WEIGHTS: MatchingWeightsConfig = {
   category: 0.25,
-  name: 0.2,
+  color: 0.2,
+  location: 0.2,
   description: 0.2,
-  location: 0.15,
+  name: 0,
   date: 0.1,
-  attributes: 0.1,
+  brand: 0.05,
+  attributes: 0,
 };
 
 export interface MatchExplanation {

@@ -1,3 +1,4 @@
+import { getAdminDb } from '@/lib/firebase/admin';
 import {
   firestoreClaimRepository,
   listRedactedClaimsForFinder,
@@ -5,6 +6,7 @@ import {
 import { createClaimSchema } from '@/lib/validation/schemas';
 import { writeAuditLog } from '@/server/audit/logger';
 import { requireAuth, requireVerifiedUser } from '@/server/auth/session';
+import { verifyClaimAnswerSecure } from '@/server/services/claimVerification';
 import { sendNotification } from '@/server/services/notifications';
 import {
   errorResponse,
@@ -42,7 +44,41 @@ export async function POST(request: Request) {
     const session = await requireVerifiedUser(request);
     const parsed = createClaimSchema.parse(await request.json());
 
-    const claim = await firestoreClaimRepository.create(parsed, session.uid);
+    const db = getAdminDb();
+    const secretSnap = await db.collection('itemVerificationSecrets').doc(parsed.itemId).get();
+    const hasFinderQuestion = secretSnap.exists;
+    const verificationVersion = Number(secretSnap.data()?.version ?? 0);
+
+    // Strip plaintext verificationAnswer before persisting inside claims doc!
+    const storedAnswers = hasFinderQuestion
+      ? [{ prompt: String(secretSnap.data()?.question ?? 'Verification question'), answer: '[VERIFIED_SERVER_SIDE]' }]
+      : parsed.answers;
+
+    const claim = await firestoreClaimRepository.create(
+      {
+        itemId: parsed.itemId,
+        relatedLostItemId: parsed.relatedLostItemId,
+        answers: storedAnswers,
+        evidencePaths: parsed.evidencePaths,
+      },
+      session.uid
+    );
+
+    const initialWorkflow = claim.status === 'flagged'
+      ? 'PENDING_ADMIN_REVIEW'
+      : hasFinderQuestion
+        ? 'PENDING_VERIFICATION'
+        : 'PENDING_ADMIN_REVIEW';
+
+    await db.collection('claims').doc(claim.id).update({
+      workflowStatus: initialWorkflow,
+      verificationPassed: false,
+      verificationAttemptsUsed: 0,
+      verificationVersion,
+      updatedAt: new Date().toISOString(),
+    });
+    claim.workflowStatus = initialWorkflow;
+    claim.verificationVersion = verificationVersion;
 
     if (claim.status === 'flagged') {
       await writeAuditLog({
@@ -65,12 +101,32 @@ export async function POST(request: Request) {
       recipientUid: claim.finderUid,
       type: 'claim_received',
       title: 'Ownership claim received',
-      body: 'Someone submitted a claim for an item you reported. An admin will review private proof first.',
-      actionUrl: '/claims',
+      body: 'Someone submitted a claim for an item you reported. Check Claims for updates.',
+      actionUrl: `/claims/${claim.id}`,
       entityRef: { type: 'claim', id: claim.id },
+      dedupeKey: `claim_received:${claim.id}`,
     });
 
-    return okResponse(claim, { status: 201, requestId });
+    // If claimant submitted answer inline, verify it immediately against the hashed secret!
+    let verification = null;
+    if (hasFinderQuestion && parsed.verificationAnswer) {
+      verification = await verifyClaimAnswerSecure({
+        claimId: claim.id,
+        actorUid: session.uid,
+        actorRole: session.role,
+        suppliedAnswer: parsed.verificationAnswer,
+        ip: getClientIp(request),
+        requestId,
+      });
+      claim.workflowStatus = verification.workflowStatus;
+      claim.verificationPassed = verification.passed;
+      claim.verificationAttemptsUsed = verification.attemptsUsed;
+    }
+
+    return okResponse(
+      { ...claim, verification },
+      { status: 201, requestId }
+    );
   } catch (err) {
     return errorResponse(err, requestId);
   }

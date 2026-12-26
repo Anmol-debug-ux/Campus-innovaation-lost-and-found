@@ -84,8 +84,8 @@ export function Nav() {
           </form>
 
           <Link
-            href="/dashboard"
-            aria-label="Notifications and Dashboard"
+            href="/notifications"
+            aria-label="Notification Centre"
             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-navy/[0.06] bg-white text-slate-600 shadow-pill transition hover:border-amber-500/40 hover:text-amber-600"
           >
             <Bell size={15} />
