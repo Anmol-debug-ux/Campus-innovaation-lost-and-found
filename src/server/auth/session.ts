@@ -181,12 +181,6 @@ export async function requireVerifiedUser(request?: Request): Promise<VerifiedSe
       'Please verify your email address before continuing.'
     );
   }
-  if (session.role === 'student' && !session.phoneVerified) {
-    throw new AppError(
-      'OTP_REQUIRED',
-      'Mobile OTP verification is required before continuing.'
-    );
-  }
   return session;
 }
 

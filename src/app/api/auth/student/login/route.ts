@@ -2,7 +2,7 @@ import { RATE_LIMIT_POLICIES } from '@/config/constants';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { studentLoginSchema } from '@/lib/validation/schemas';
 import { writeAuditLog } from '@/server/audit/logger';
-import { createOtpChallenge } from '@/server/auth/otp';
+import { setVerifiedCustomClaims } from '@/server/auth/customClaims';
 import {
   attachSessionCookie,
   createSessionCookieValue,
@@ -85,24 +85,36 @@ export async function POST(request: Request) {
     }
 
     const userSnap = await db.collection('users').doc(localId).get();
-    const phoneE164 = (userSnap.data()?.phoneE164 as string | null) ?? null;
+    const userData = userSnap.data();
 
-    if (!profile.phoneVerified) {
-      const challenge = await createOtpChallenge({
-        uid: localId,
-        purpose: 'student_login',
-        phoneE164,
+    // OTP verification removed: upgrade any legacy pending_otp student account seamlessly.
+    if (
+      profile.role === 'student' &&
+      (userData?.accountStatus === 'pending_otp' || !userRecord.customClaims?.verified)
+    ) {
+      await setVerifiedCustomClaims(localId, {
+        role: 'student',
+        verified: true,
+        phoneVerified: true,
       });
-      const result: StudentLoginResult = {
-        user: profile,
-        requiresOtp: true,
-        otpChallengeId: challenge.challengeId,
-      };
-      return okResponse(result, { requestId });
+      await db.collection('users').doc(localId).update({
+        accountStatus: 'active',
+        phoneVerified: true,
+        updatedAt: new Date().toISOString(),
+      });
+      if (dir.status === 'pending_otp') {
+        await db.collection('rollNumberDirectory').doc(rollHmac).update({
+          status: 'active',
+          updatedAt: new Date().toISOString(),
+        });
+      }
+      profile.accountStatus = 'active';
+      profile.phoneVerified = true;
     }
 
     const sessionCookie = await createSessionCookieValue(idToken);
-    const customToken = await auth.createCustomToken(localId, userRecord.customClaims ?? {});
+    const updatedClaims = (await auth.getUser(localId)).customClaims ?? {};
+    const customToken = await auth.createCustomToken(localId, updatedClaims);
 
     await db.collection('users').doc(localId).update({
       lastLoginAt: new Date().toISOString(),
