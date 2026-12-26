@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signInWithCustomToken, signInWithEmailAndPassword } from 'firebase/auth';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { getFirebaseClientAuth } from '@/lib/firebase/client';
 
 export type LoginRoleSlug = 'student' | 'visitor' | 'admin' | 'superadmin';
@@ -217,11 +218,10 @@ export function LoginForm({
           </label>
           <label className="block text-sm font-medium">
             Password
-            <input
+            <PasswordInput
               name="password"
               required
               autoComplete="current-password"
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="field mt-1"
@@ -269,17 +269,12 @@ export function LoginForm({
             Create an account
           </Link>
         )}
-        <button
-          type="button"
-          className="underline hover:text-blue"
-          onClick={() =>
-            setStatusMsg(
-              'Account recovery submits through POST /api/auth/recovery/request and requires verified OTP/email.'
-            )
-          }
+        <Link
+          href={`/forgot-password?role=${role}`}
+          className="underline hover:text-amber-600"
         >
           Forgot password?
-        </button>
+        </Link>
       </div>
     </div>
   );
