@@ -11,7 +11,7 @@ LostLink is a security-first campus lost-and-found platform built for **Madan Mo
 - **Role-based campus accounts:** Students (roll number + password + mobile OTP), Visitors (email/password + email verification), Admins, and Super Admins using server-verified Firebase Custom Claims and HTTP-only session cookies.
 - **Public vs. private data separation:** Public item listings never expose contact numbers, roll numbers, hidden ownership details, or exact coordinates of valuables/private residences.
 - **Guided recovery workflow:** Lost/Found reports, duplicate detection, rule-based matching with explainable confidence scores, ownership verification claims, admin approval, staffed campus handover confirmation, and returned status tracking.
-- **Campus map with safe fallbacks:** Google Maps JavaScript API centered on MMMUT Gorakhpur (`26.7306° N, 83.4333° E`, configurable) with 2D/satellite fallback, approximate public pins, private claim meeting locations, and optional 3D/custom building markers where supported.
+- **Custom schematic campus map:** Lightweight, zero-API-key interactive SVG campus map tailored for MMMUT Gorakhpur (10 labeled zones, red lost / green found clickable markers, zoom controls, legend, dropdown + map-click selection, list/grid views, no paid map service required).
 - **Defense-in-depth security:** Firestore & Storage Security Rules, Firebase App Check, rate limiting, suspicious claim detection, upload validation, abuse reporting, and immutable admin audit logs.
 
 ---
@@ -27,7 +27,7 @@ LostLink is a security-first campus lost-and-found platform built for **Madan Mo
 | Storage | Firebase Cloud Storage (validated image uploads, private claim evidence) |
 | Backend Compute | Next.js Route Handlers + Firebase Cloud Functions v2 |
 | Notifications | Firebase Cloud Messaging (FCM) + in-app notification feed |
-| Maps | Google Maps JavaScript API (configurable MMMUT center, 2D/satellite default + 3D/custom overlay where available) |
+| Maps | Custom LostLink Schematic Campus Map (self-contained SVG, zero external API keys or billing) |
 | Deployment | Vercel (GitHub integration: `main` → Production, `develop`/PRs → Preview) |
 
 ---

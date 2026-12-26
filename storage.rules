@@ -1,0 +1,76 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return isSignedIn() ? request.auth.token.role : null;
+    }
+
+    function isAdmin() {
+      return role() in ['admin', 'super_admin'];
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        (role() == 'visitor' && request.auth.token.email_verified == true) ||
+        (role() == 'student' && request.auth.token.phoneVerified == true) ||
+        isAdmin()
+      );
+    }
+
+    function isSafeImage() {
+      return request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+    }
+
+    function isSafeEvidence() {
+      return request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    }
+
+    function isSafeFileName(fileName) {
+      return fileName.matches('^[a-f0-9-]{16,64}\\.(jpg|jpeg|png|webp|pdf)$');
+    }
+
+    // Public item photographs (SVG/HTML blocked; verified users upload only).
+    match /public/items/{itemId}/{fileName} {
+      allow read: if true;
+      allow create: if isVerifiedUser()
+        && isSafeImage()
+        && fileName.matches('^[a-f0-9-]{16,64}\\.(jpg|jpeg|png|webp)$')
+        && request.resource.metadata.ownerUid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Private claim ownership evidence: claimant or admin only (never public or finder).
+    match /private/claims/{claimId}/{fileName} {
+      allow read: if isSignedIn() && (
+        resource.metadata.ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser()
+        && isSafeEvidence()
+        && isSafeFileName(fileName)
+        && request.resource.metadata.ownerUid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Private student registration verification ID uploads: admin read only.
+    match /private/registrations/{requestId}/{fileName} {
+      allow read: if isAdmin();
+      allow create: if isSafeEvidence()
+        && fileName.matches('^[a-f0-9-]{16,64}\\.(jpg|jpeg|png|pdf)$');
+      allow update, delete: if isAdmin();
+    }
+
+    // Default deny everything else (no directory listing or arbitrary uploads).
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
