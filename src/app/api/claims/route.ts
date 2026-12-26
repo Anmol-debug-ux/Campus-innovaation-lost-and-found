@@ -64,11 +64,11 @@ export async function POST(request: Request) {
       session.uid
     );
 
-    const initialWorkflow = claim.status === 'flagged'
-      ? 'PENDING_ADMIN_REVIEW'
-      : hasFinderQuestion
-        ? 'PENDING_VERIFICATION'
-        : 'PENDING_ADMIN_REVIEW';
+    // No Admin approval gate before QR handover:
+    // - If the Found item has a Finder Q&A, claimant must verify it first.
+    // - If not, the claim is immediately ready for direct single-use QR handover.
+    // Suspicion flags are still audited for Admin visibility.
+    const initialWorkflow = hasFinderQuestion ? 'PENDING_VERIFICATION' : 'READY_FOR_HANDOVER';
 
     await db.collection('claims').doc(claim.id).update({
       workflowStatus: initialWorkflow,
