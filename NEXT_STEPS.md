@@ -1,41 +1,36 @@
 # Next Steps & Handoff Guide
 
-## Immediate Decisions Needed From Project Owner
+## Ready Decisions / Inputs Needed From Project Owner
 
-1. **Dedicated Firebase Project:** Create (or confirm the ID of) a dedicated Firebase project for LostLink (do **not** reuse `attendly-d2b67` or `mantrastra-assessment-portal`). Confirm region `asia-south1` (Mumbai) and whether to also create a separate dev project for Vercel Previews.
-2. **Teammate GitHub Username:** Add your teammate as a collaborator on GitHub and share their `@username` to activate their rules in `.github/CODEOWNERS`.
-3. **MMMUT Roll-Number Format & OTP Provider:** Confirm the official MMMUT roll-number pattern (e.g., `^[0-9]{10}$` vs alphanumeric) and whether to use Firebase Phone Auth alone for OTP initially.
-4. **Google Maps API Key:** Confirm whether you want to create the restricted Maps JS API key now (optional during initial dev since the fallback interactive campus grid works without a key).
-
----
-
-## Ordered Next Engineering Steps (on `feature/backend-core`)
-
-1. **App Scaffolding & Theme Integration (Controlled Phase 9 Step):**
-   - Initialize Next.js 15.5.x + React 19 + TypeScript (strict) + Tailwind 3.4 + ESLint + Vitest + Zod.
-   - Port design tokens (`navy #0B1730`, `paper #F7F5EF`, `cyan #35C3E8`, `blue #2457D6`, `.tag` card motif) and migrate `Bricolage Grotesque` / `Figtree` to `next/font/google`.
-   - Wire `src/config/env.ts` (Zod env validation) and `src/config/campus.ts` (MMMUT Gorakhpur configurable zones).
-2. **Phase 3 — Firebase Foundation:**
-   - Implement `src/lib/firebase/client.ts` (with App Check hook) and `src/lib/firebase/admin.ts`.
-   - Implement Firestore repositories (`items`, `claims`, `matches`, `notifications`, `audit`, `users`).
-   - Implement roll-number login (`/api/auth/student/login`), visitor signup, session cookies, custom claims, OTP endpoints, recovery flow, logout, and rate limiting.
-   - Implement Admin & Super Admin endpoints with immutable `auditLogs`.
-3. **Phase 5 — Rule-Based Matching Engine:**
-   - Implement `src/server/matching/engine.ts` with unit tests against realistic MMMUT campus items.
-4. **Phase 7 — Rules & Emulator Tests:**
-   - Author `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `firebase.json`, and `@firebase/rules-unit-testing` suite.
-5. **Teammate Handoff (`feature/lost-found-workflows`):**
-   - Teammate branches from `develop` once scaffolding + auth helpers are merged, integrates `explore`, `item/[id]`, `report/[type]`, `claims`, and `CampusMap` (Google Maps + fallback) strictly following `src/types/` and `docs/API_CONTRACT.md`.
-6. **Phase 10–11 — Full Verification & Vercel Auto-Deploy:**
-   - Run full test matrix, record actual outputs in `TEST_REPORT.md`, connect Vercel GitHub repo (`main` prod / `develop` & PR preview), verify live HTTPS deployment.
+1. **Dedicated Firebase Project ID:** Create a new Firebase project (e.g., `lostlink-mmmut-prod`, optionally `lostlink-mmmut-dev`) in region `asia-south1` (Mumbai). **Do not reuse** `attendly-d2b67` or `mantrastra-assessment-portal`. Once ready, share the project ID (never paste private keys in chat—place secrets in `.env.local` and Vercel Environment Variables).
+2. **Teammate GitHub Username:** Once your teammate accepts the GitHub collaborator invite, share their `@username` so `.github/CODEOWNERS` can be activated.
+3. **MMMUT Roll-Number Format:** Confirm the exact regex (currently configurable via `STUDENT_ROLL_NUMBER_REGEX`, default `^[A-Z0-9]{6,15}$`).
+4. **Google Maps JS API Key:** Create a referrer-restricted key (Maps JavaScript API only) when ready to replace the `CampusPreview` fallback on the map views.
+5. **Merge Approval:** When you're happy with `feature/backend-core`, approve opening/merging a PR into `develop` so your teammate can branch `feature/lost-found-workflows` directly off the scaffolded app + backend core!
 
 ---
 
-## Continuation Prompt (Copy-Paste When Resuming)
+## Immediate Engineering Actions
+
+1. **Connect Firebase project & deploy rules/indexes:**
+   - Add `.firebaserc` pointing strictly to the dedicated LostLink Firebase project.
+   - Populate `.env.local` from `.env.example` (never commit `.env.local`).
+   - Run `firebase deploy --only firestore:rules,firestore:indexes,storage:rules --project <LOSTLINK_PROJECT_ID>`.
+2. **Add Firebase Emulator rules tests (`@firebase/rules-unit-testing`):**
+   - Test unauthorized reads/writes on `itemsPrivate`, `claims`, `users`, `rollNumberDirectory`, `auditLogs`, and `storage.rules` uploads.
+3. **Teammate workflow implementation (`feature/lost-found-workflows`):**
+   - Build `/explore`, `/item/[id]`, `/report/[type]`, `/claims`, `/api/items/**`, `/api/claims/**`, `/api/matches/**`, `/api/abuse-reports/**`, and `src/components/map/CampusMap.tsx` strictly against `src/types/` and `docs/API_CONTRACT.md`.
+4. **End-to-End & Vercel Deployment (Phase 10–11):**
+   - Connect `Anmol-debug-ux/Campus-innovaation-lost-and-found` to Vercel (`main` → Production, `develop` & PRs → Preview).
+   - Verify live HTTPS URL, headers, `/api/health`, auth flows, and privacy guarantees.
+
+---
+
+## Continuation Prompt
 
 ```text
 Continue LostLink in C:\Users\anmol.DESKTOP-36NQ6LI\.gemini\antigravity\scratch\Campus-innovaation-lost-and-found on branch feature/backend-core.
-Read PROJECT_PROGRESS.md, NEXT_STEPS.md, docs/ARCHITECTURE.md, docs/API_CONTRACT.md, docs/SECURITY_RULES.md, docs/FRONTEND_AUDIT.md, and src/types/index.ts first.
-Check git status and branch state. Do not touch attendly-d2b67 or mantrastra-assessment-portal. Do not overwrite teammate work or force-push.
-Next task: scaffold Next.js 15 + TypeScript + Tailwind + ESLint + Vitest + Zod, integrate the design system and base shell from lostlink-frontend (fixing the documented audit bugs), and begin Phase 3 Firebase foundation using the Firebase project ID I provide.
+Read PROJECT_PROGRESS.md, TEST_REPORT.md, NEXT_STEPS.md, and docs/API_CONTRACT.md first.
+All backend-core scaffolding, Firebase Admin/Client SDKs, roll-number auth, OTP, audit logs, matching engine, security rules, and 20 unit tests currently pass (typecheck, lint, test, build = exit 0).
+Do not touch attendly-d2b67 or mantrastra-assessment-portal. Do not overwrite teammate-owned paths or force-push.
 ```

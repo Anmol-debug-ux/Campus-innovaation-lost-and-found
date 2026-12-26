@@ -1,0 +1,139 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return isSignedIn() ? request.auth.token.role : null;
+    }
+
+    function isAdmin() {
+      return role() in ['admin', 'super_admin'];
+    }
+
+    function isSuperAdmin() {
+      return role() == 'super_admin';
+    }
+
+    function isActiveParticipant(docData) {
+      return isSignedIn() && (
+        docData.claimantUid == request.auth.uid ||
+        docData.custodianUid == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    // Server-only internal collections: NEVER readable or writable by client SDKs.
+    match /rollNumberDirectory/{docId} {
+      allow read, write: if false;
+    }
+
+    match /studentEligibility/{docId} {
+      allow read, write: if false;
+    }
+
+    match /registrationRequests/{docId} {
+      allow read, write: if false;
+    }
+
+    match /otpChallenges/{docId} {
+      allow read, write: if false;
+    }
+
+    match /recoveryTokens/{docId} {
+      allow read, write: if false;
+    }
+
+    match /rateLimits/{docId} {
+      allow read, write: if false;
+    }
+
+    // User profile: read own doc or admin; all writes go through validated server APIs.
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if false;
+    }
+
+    // Public item projections: anonymous/authenticated reads restricted to approved lifecycle states.
+    match /itemsPublic/{itemId} {
+      allow read: if resource.data.status in [
+        'approved',
+        'matched',
+        'claim_pending',
+        'handover_pending',
+        'claimed',
+        'returned'
+      ] || isAdmin();
+      allow write: if false;
+    }
+
+    // Private item details: reporter (own item) or admin only.
+    match /itemsPrivate/{itemId} {
+      allow read: if isSignedIn() && (
+        resource.data.reporterUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow write: if false;
+    }
+
+    // Claims: strictly claimant or admin (finders receive redacted views via server API only).
+    match /claims/{claimId} {
+      allow read: if isSignedIn() && (
+        resource.data.claimantUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (
+          get(/databases/$(database)/documents/claims/$(claimId)).data.claimantUid == request.auth.uid ||
+          get(/databases/$(database)/documents/claims/$(claimId)).data.finderUid == request.auth.uid ||
+          isAdmin()
+        );
+        allow write: if false;
+      }
+    }
+
+    // Handovers: private meeting details visible only to claimant, custodian, or admin.
+    match /handovers/{handoverId} {
+      allow read: if isActiveParticipant(resource.data);
+      allow write: if false;
+    }
+
+    // Matches & abuse reports: admin-only direct read (owners access safe projections via API).
+    match /matches/{matchId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /abuseReports/{reportId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Notifications: recipient read only; mutations via server API.
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn() && resource.data.recipientUid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Campus locations: public non-sensitive zone list.
+    match /campusLocations/{locationId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Audit logs: append-only via Admin SDK; readable ONLY by Super Admin.
+    match /auditLogs/{logId} {
+      allow read: if isSuperAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Default deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
