@@ -9,9 +9,9 @@ export function ItemCard({ item }: { item: PublicItemReport }) {
   return (
     <Link
       href={`/item/${item.id}`}
-      className="group flex gap-4 rounded-3xl border border-navy/[0.06] bg-white p-4 shadow-bento transition duration-200 hover:-translate-y-0.5 hover:border-navy/[0.12] hover:shadow-lift"
+      className="group flex min-w-0 max-w-full gap-3 overflow-hidden rounded-[1.5rem] border border-navy/[0.06] bg-white p-3.5 shadow-bento transition duration-200 hover:-translate-y-0.5 hover:border-navy/[0.12] hover:shadow-lift active:scale-[0.99] sm:gap-4 sm:rounded-3xl sm:p-4"
     >
-      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-navy/[0.06] bg-paper">
+      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-navy/[0.06] bg-paper sm:h-20 sm:w-20">
         {thumb ? (
           // eslint-disable-next-line @next/next/no-img-element -- served from cached immutable photo API
           <img
@@ -41,7 +41,9 @@ export function ItemCard({ item }: { item: PublicItemReport }) {
         <h3 className="truncate font-display text-base font-semibold text-navy group-hover:text-amber-600">
           {item.name}
         </h3>
-        <p className="line-clamp-2 text-xs text-slate-600">{item.publicDescription}</p>
+        <p className="line-clamp-2 break-words [overflow-wrap:anywhere] text-xs text-slate-600">
+          {item.publicDescription}
+        </p>
         <p className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] text-slate-500">
           <span className="inline-flex items-center gap-1">
             <MapPin size={11} className="text-amber-500" />

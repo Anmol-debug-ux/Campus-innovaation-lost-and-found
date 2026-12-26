@@ -231,7 +231,7 @@ export function ExploreClient({
           onSelectLocation={(id) => setLocationId((prev) => (prev === id ? '' : id))}
         />
       ) : filtered.length > 0 ? (
-        <div className={`grid gap-4 ${view === 'list' ? '' : 'sm:grid-cols-2'}`}>
+        <div className={`grid min-w-0 grid-cols-1 gap-3.5 sm:gap-4 ${view === 'list' ? '' : 'sm:grid-cols-2'}`}>
           {filtered.map((item) => (
             <ItemCard key={item.id} item={item} />
           ))}
