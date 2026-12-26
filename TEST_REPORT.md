@@ -1,29 +1,29 @@
 # Test Report
 
 **Last Updated:** 2026-12-26  
-**Status:** Foundation Phase (no runnable Next.js app or Firebase emulators scaffolded yet).
+**Branch:** `feature/backend-core`
 
-> Honest reporting policy: Every row below records actual executed results only. No tests are fabricated or assumed passing.
+> Honest reporting policy: Every row records actual executed commands, exit codes, and verified browser observations.
 
-| Suite | Command | Result | Notes |
-| --- | --- | --- | --- |
-| Build | `npm run build` | Not run | `package.json` and Next.js runtime not scaffolded yet |
-| Type checking | `npm run typecheck` | Not run | Next.js / TypeScript toolchain pending Phase 3 scaffold |
-| Lint | `npm run lint` | Not run | ESLint config pending Phase 3 scaffold |
-| Auth & Roll-Number tests | — | Not run | Pending Phase 3 |
-| Role / RBAC permission tests | — | Not run | Pending Phase 3 & Phase 7 |
-| Firestore Security Rules tests | — | Not run | Pending Phase 7 |
-| Storage Upload Security tests | — | Not run | Pending Phase 7 |
-| Lost / Found Workflow tests | — | Not run | Pending Phase 4 & teammate integration |
-| Claim & Ownership tests | — | Not run | Pending Phase 4 |
-| Matching Engine tests | — | Not run | Pending Phase 5 |
-| Notification (FCM / in-app) tests | — | Not run | Pending Phase 3 |
-| Google Maps integration tests | — | Not run | Pending Phase 6 |
-| Regression tests | — | Not run | Pending Phase 10 |
+## Automated Checks Executed
 
-## Repository / Static Checks Performed
+| Suite | Command | Exit Code | Result | Details |
+| --- | --- | :---: | --- | --- |
+| Zero Google Maps SDK/key scan | PowerShell `Select-String` (123 files) | `0` | **PASS** | Zero `@vis.gl/react-google-maps`, `NEXT_PUBLIC_GOOGLE_MAPS_*`, `NEXT_PUBLIC_ENABLE_3D_MAP`, or `DEMO_MAP_ID` refs |
+| Type checking | `npm run typecheck` | `0` | **PASS** | `tsc --noEmit` (`strict: true`, `noUncheckedIndexedAccess: true`) |
+| Lint | `npm run lint` | `0` | **PASS** | `eslint . --max-warnings=0` (0 errors, 0 warnings) |
+| Unit tests | `npm test` | `0` | **PASS** | Vitest `v3.2.7`: **6 test files passed, 25/25 tests passed** |
+| Production build | `npm run build` | `0` | **PASS** | Next.js `15.5.31`: 33/33 static generation pass, **53 App Router pages/APIs + middleware** (`/explore`, `/item/[id]` dropped from `127 kB` → `114 kB`) |
 
-- Verified local Git repository status (`main` unborn, origin pointing to `Anmol-debug-ux/Campus-innovaation-lost-and-found`).
-- Verified remote repository reachability via `git ls-remote` (empty repo).
-- Verified `firebase-tools 16.0.1` auth non-interactively (only unrelated projects `attendly-d2b67` and `mantrastra-assessment-portal` present; neither modified).
-- Inspected all 34 entries of `lostlink-frontend.zip` (documented in `docs/FRONTEND_AUDIT.md`).
+## Live Browser Verification (`http://localhost:3000`, zero external API keys)
+
+- **Issue caught & fixed on run 1:** `next start` threw HTTP 500 across routes due to sibling slug conflict (`[itemId]` vs `[matchId]`) under `/api/matches/`. Unified under `/api/matches/[id]/`, rebuilt, restarted, and re-verified.
+- **Home page (`/`):** `HTTP 200`, all 10 labeled schematic MMMUT locations visible, schematic disclaimer and legend visible.
+- **Explore page (`/explore`):** `All Items`, `Lost Items`, `Found Items` filter pills toggle cleanly; zoom controls verified (`100%` → `125%` → `75%` → `Reset 100%`); Map/List/Grid toggles work; search (`"Calculator"`) & category filter (`"Electronics"`) work; zero console errors; zero `googleapis.com/maps` requests.
+- **Report Lost page (`/report/lost`):** Clicking `Central Library` on SVG updated dropdown to `central-library`; selecting `Canteen` in dropdown highlighted `Canteen` (`aria-pressed="true"`) on SVG.
+- **Mobile viewport (`390x844`):** No page-level overflow; internal map scroll container pans cleanly.
+- **Desktop polish applied post-screenshot:** Changed inner SVG wrapper from fixed `minWidth: '640px'` to `min-w-[460px] sm:min-w-0` so right-edge zones (`Boys Hostel`, `Playground`, compass rose) fit without desktop horizontal clipping at `100%` zoom.
+
+## Not Yet Run (Pending External Setup)
+- Live marker popup clicks with real approved Firestore records (pending Firebase Console Firestore/Auth enablement on `lostlink-mmmut-2026` + real report submissions — no hardcoded sample items used).
+- Live report submission persistence, roll-number auth, OTP, Storage uploads, and Vercel deployment smoke tests.

@@ -1,20 +1,26 @@
 # LostLink — Project Progress
 
 **Last Updated:** 2026-12-26  
-**Active Branch (target):** `feature/backend-core`  
+**Active Branch:** `feature/backend-core`  
 **Production Branch:** `main`  
 **Integration Branch:** `develop`
 
 ---
 
-## Verified Environment Snapshot
+## Dedicated Firebase Project (NEW — Old Projects Untouched)
 
-- Local Repository: `C:\Users\anmol.DESKTOP-36NQ6LI\.gemini\antigravity\scratch\Campus-innovaation-lost-and-found`
-- GitHub Remote (`origin`): `https://github.com/Anmol-debug-ux/Campus-innovaation-lost-and-found.git` (initially empty)
-- Tools verified: `git 2.55.0.windows.3`, `node v24.18.0`, `npm 11.18.0`, `firebase-tools 16.0.1` (`gh` CLI and `vercel` CLI not installed globally)
-- Firebase CLI auth verified: sees unrelated existing projects (`attendly-d2b67`, `mantrastra-assessment-portal`) — **intentionally untouched**; dedicated LostLink Firebase project is still pending creation/connection
-- Campus coordinates verified: MMMUT Gorakhpur ≈ `26.7306° N, 83.4333° E`
-- Uploaded frontend archive inspected: `lostlink-frontend.zip` (34 entries, 31,659 bytes — wireframe MVP, no backend)
+- **Project ID:** `lostlink-mmmut-2026` (`.firebaserc` points here)
+- **Project Number:** `571028716573` · **Display Name:** `LostLink MMMUT`
+- **Web App:** `LostLink Web` (`1:571028716573:web:0c59d71a37923f4a4c1af4`)
+- **Old projects (`attendly-d2b67`, `mantrastra-assessment-portal`):** untouched, zero references in code/config
+
+## Map Architecture (Updated — Zero External Map APIs)
+
+- Removed `@vis.gl/react-google-maps`, Google Maps API keys, Map IDs, and 3D map env requirements completely.
+- Replaced with custom self-contained interactive schematic SVG map (`src/components/map/CampusMap.tsx`) for MMMUT Gorakhpur covering all 10 required zones:
+  **Main Gate, Academic Blocks, Central Library, Administrative Building, Canteen, Boys Hostel, Girls Hostel, Playground, Auditorium, Workshop Area**.
+- Red (`L`) markers for lost items, Green (`F`) markers for found items, clickable item detail popup with image/category/date/description/approximate location/`View Details`, zoom controls (`75%–200%`), legend, schematic disclaimer, synchronized dropdown + map-click location picker, and All/Lost/Found/category/search/list/grid filters.
+- Uses the existing LostLink backend/API data structure (`campusLocationId`, `itemsPublic`) with zero hardcoded sample records.
 
 ---
 
@@ -22,15 +28,12 @@
 
 | Phase | Description | Status |
 | --- | --- | --- |
-| Phase 1 | Repository setup, governance, `.gitignore`, `.env.example`, branches (`main`, `develop`, `feature/backend-core`) | In progress (finishing push) |
-| Phase 2 | Project architecture docs, DB schema, API contract, security blueprint, team workflow, deployment guide, shared `src/types/*` | Complete (foundation) |
-| Phase 3 | Firebase foundation (requires dedicated LostLink Firebase project), auth/roll-number login, OTP, RBAC, repos, audit, notifications | Not started |
-| Phase 4 | Lost & Found system (public/private split, reports, search, claims, handover, abuse, duplicate check) | Not started |
-| Phase 5 | Rule-based explainable matching engine | Not started |
-| Phase 6 | Google Maps JS API integration (2D/Satellite + optional 3D + fallback) | Not started |
-| Phase 7 | Security rules (`firestore.rules`, `storage.rules`), App Check, rate limiting, emulator tests | Not started |
-| Phase 8 | Team integration (`CODEOWNERS`, strict file ownership, PR review template, contracts) | Foundation ready (awaiting teammate username) |
-| Phase 9 | Claude frontend import (`lostlink-frontend.zip`) | Steps 1–3 complete (`docs/FRONTEND_AUDIT.md`); code integration pending |
-| Phase 10 | Build, typecheck, lint, auth, rules, workflow, map, regression testing | Not started |
-| Phase 11 | Vercel GitHub auto-deploy setup & production verification | Not started (guide ready in `docs/DEPLOYMENT.md`) |
-| Phase 12 | Handoff & tracking documents (`PROJECT_PROGRESS.md`, `CHANGELOG.md`, `TEST_REPORT.md`, `NEXT_STEPS.md`) | Active |
+| Phase 1–2 | Repo, branches (`main`, `develop`, `feature/backend-core`), docs, `src/types/*` | Complete |
+| Phase 3 | New Firebase project (`lostlink-mmmut-2026`) + Web App + Auth/OTP/RBAC/audit/repos | Code complete; Console API activation pending |
+| Phase 4 | Items, duplicate check, claims, chat, withdraw, handover dual confirm, abuse reports | Complete (fixed `/api/matches/[id]` slug conflict) |
+| Phase 5 | Rule-based explainable matching engine | Complete & unit-tested |
+| Phase 6 | Custom LostLink Schematic Campus Map (zero API keys, zero billing) | Complete, live-browser verified |
+| Phase 7 | Firestore/Storage rules, indexes, App Check, CSRF, rate limits, upload validation | Complete |
+| Phase 8–9 | Governance & `lostlink-frontend` design system integration | Complete |
+| Phase 10 | `typecheck`, `lint`, `test` (25/25 Vitest), `build`, live browser verification | Passing |
+| Phase 11–12 | Vercel deployment guide & handoff docs | Pending owner Vercel link & Firebase Console activation |

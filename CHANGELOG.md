@@ -2,22 +2,32 @@
 
 All notable changes to **LostLink** are documented here using [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) conventions.
 
-## [0.1.0-foundation] - 2026-12-26
+## [0.4.0] - 2026-12-26 (on `feature/backend-core`)
+
+### Changed
+- **Replaced Google Maps Platform with custom LostLink Schematic Campus Map** (`src/components/map/CampusMap.tsx`): self-contained interactive SVG requiring zero external map APIs, zero API keys, zero Map IDs, and zero billing.
+- Updated `src/config/campus.ts` with all 10 required MMMUT Gorakhpur schematic locations (`Main Gate`, `Academic Blocks`, `Central Library`, `Administrative Building`, `Canteen`, `Boys Hostel`, `Girls Hostel`, `Playground`, `Auditorium`, `Workshop Area`), illustrative SVG coordinates, and legacy alias resolution (`cse-department` → `academic-blocks`, `cafeteria` → `canteen`, `sports-ground` → `playground`, `hostel-area` → `boys-hostel`).
+- Updated `/explore` (`ExploreClient.tsx`) with **All Items**, **Lost Items**, **Found Items** pills, category filter, search by item name, and Map/List/Grid view toggles (defaulting to Map view).
+- Updated `/report/[type]` (`ReportForm.tsx`) with synchronized **campus location dropdown + clickable SVG map** picker.
+- Updated home page (`/`) to render the interactive `<CampusMap items={recent} />` directly.
+- Updated `/item/[id]` (`ItemDetailClient.tsx`) to enable zoom controls on the schematic map.
+
+### Removed
+- Uninstalled `@vis.gl/react-google-maps` from `package.json` / `package-lock.json`.
+- Removed `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`, `NEXT_PUBLIC_ENABLE_3D_MAP`, and unused public lat/lng/zoom vars from `src/config/env.ts`, `.env.example`, and local `.env.local`.
+
+### Fixed
+- **Critical runtime bug caught during live testing:** Fixed Next.js App Router dynamic slug conflict under `/api/matches/` (`[itemId]` vs `[matchId]`) by unifying both handlers under `src/app/api/matches/[id]/` (keeping exact URL paths unchanged).
+- Made `CampusMap` responsive without desktop horizontal clipping at `100%` zoom (`min-w-[460px] sm:min-w-0`).
 
 ### Added
-- Repository governance and onboarding: `README.md`, `CONTRIBUTING.md`, `.gitignore`, `.env.example`, `.github/CODEOWNERS`, `.github/pull_request_template.md`.
-- Complete Phase 2 engineering docs:
-  - `docs/ARCHITECTURE.md` (Next.js 15 App Router + Firebase + Google Maps + Vercel, roll-number auth diagram, public/private split, matching engine, ADRs)
-  - `docs/DATABASE_SCHEMA.md` (Firestore collections, composite indexes, Storage layout)
-  - `docs/API_CONTRACT.md` (full REST route contract, response envelope, error codes, rate limits)
-  - `docs/SECURITY_RULES.md` (threat model, custom claims, RBAC matrix, Firestore & Storage rules blueprints, suspicious claim heuristics)
-  - `docs/TEAM_WORKFLOW.md` (branch topology, strict file-ownership matrix, PR review protocol)
-  - `docs/DEPLOYMENT.md` (dedicated Firebase project setup in `asia-south1`, Google Maps restrictions, Vercel GitHub integration)
-  - `docs/FRONTEND_AUDIT.md` (full inspection of uploaded `lostlink-frontend.zip` with bugs/gaps & integration plan)
-- Shared contract-first TypeScript interfaces in `src/types/` (`common`, `auth`, `item`, `claim`, `match`, `notification`, `audit`, `index` barrel + async repository contracts).
-- Tracking & handoff docs: `PROJECT_PROGRESS.md`, `CHANGELOG.md`, `TEST_REPORT.md`, `NEXT_STEPS.md`.
-- Git branch structure: `main`, `develop`, and `feature/backend-core`.
+- `tests/workflows/campusMap.test.ts` (3 tests covering all 10 required zones, SVG bounds, legacy aliases, and hostel privacy flags).
 
-### Security
-- Documented strict separation of `itemsPublic` vs `itemsPrivate` and server-only `rollNumberDirectory` / `studentEligibility`.
-- Ensured zero secrets, zero credentials, and zero references to unrelated existing Firebase projects were written.
+## [0.3.0] - 2026-12-26
+- Created `lostlink-mmmut-2026`, completed workflow APIs/pages, Cloud Functions v2, FCM service worker (`d635d40`).
+
+## [0.2.0] - 2026-12-26
+- Next.js `15.5.31` scaffold, Firebase rules/indexes, auth/RBAC/audit/matching/security core (`7ed35d2`).
+
+## [0.1.0-foundation] - 2026-12-26
+- Governance, docs, `src/types/*`, `main`/`develop`/`feature/backend-core` branches (`36e5daa`).
