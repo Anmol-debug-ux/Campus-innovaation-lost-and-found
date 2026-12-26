@@ -1,6 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PROTECTED_PREFIXES = ['/dashboard', '/admin', '/superadmin'];
+const PROTECTED_PREFIXES = [
+  '/dashboard',
+  '/admin',
+  '/superadmin',
+  '/report',
+  '/claims',
+  '/handover',
+  '/notifications',
+];
 
 /**
  * Optimistic edge guard: checks presence of session cookie for protected UX routes
@@ -34,5 +42,13 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/admin/:path*', '/superadmin/:path*'],
+  matcher: [
+    '/dashboard/:path*',
+    '/admin/:path*',
+    '/superadmin/:path*',
+    '/report/:path*',
+    '/claims/:path*',
+    '/handover/:path*',
+    '/notifications/:path*',
+  ],
 };
