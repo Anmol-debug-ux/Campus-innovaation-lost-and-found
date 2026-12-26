@@ -61,7 +61,6 @@ export default async function DashboardPage() {
           <p className="text-xs text-slate-500">
             Status: <strong className="text-navy">{profile?.accountStatus ?? 'active'}</strong>
             {profile?.studentMeta ? ` · Roll ${profile.studentMeta.rollMasked}` : ''}
-            {profile?.phoneVerified ? ' · Mobile OTP verified' : ''}
             {profile?.emailVerified ? ' · Email verified' : ''}
           </p>
         </div>

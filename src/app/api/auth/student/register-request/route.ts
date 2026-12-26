@@ -58,7 +58,7 @@ export async function POST(request: Request) {
           email: internalEmail,
           password: parsed.password,
           displayName: parsed.fullName,
-          emailVerified: true, // internal synthetic email; mobile OTP enforces real verification
+          emailVerified: true, // internal synthetic email; roll-number eligibility + password auth
         });
       } catch (authErr) {
         const code = (authErr as { code?: string })?.code;
@@ -79,8 +79,8 @@ export async function POST(request: Request) {
 
       await setVerifiedCustomClaims(userRecord.uid, {
         role: 'student',
-        verified: false,
-        phoneVerified: false,
+        verified: true,
+        phoneVerified: true,
       });
 
       const batch = db.batch();
@@ -88,20 +88,20 @@ export async function POST(request: Request) {
         rollHmac,
         uid: userRecord.uid,
         internalEmail,
-        status: 'pending_otp',
+        status: 'active',
         createdAt: now,
         updatedAt: now,
       });
       batch.set(db.collection('users').doc(userRecord.uid), {
         uid: userRecord.uid,
         role: 'student',
-        accountStatus: 'pending_otp',
+        accountStatus: 'active',
         displayName: parsed.fullName,
         email: null,
         emailVerified: false,
         phoneE164: parsed.phoneE164,
         phoneLast4: getPhoneLast4(parsed.phoneE164),
-        phoneVerified: false,
+        phoneVerified: true,
         studentMeta: {
           rollHmac,
           rollMasked,
@@ -123,8 +123,8 @@ export async function POST(request: Request) {
 
       return okResponse(
         {
-          mode: 'activated_pending_otp',
-          message: 'Account created. Log in to complete mobile OTP verification.',
+          mode: 'activated',
+          message: 'Account created and activated! You can log in immediately.',
         },
         { status: 201, requestId }
       );

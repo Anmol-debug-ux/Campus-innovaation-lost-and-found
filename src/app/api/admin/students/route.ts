@@ -40,8 +40,9 @@ export async function POST(request: Request) {
     }
 
     let createdUid: string | null = null;
-    const verifiedOnCreate = Boolean(parsed.markVerified);
-    const initialStatus = verifiedOnCreate ? 'active' : 'pending_otp';
+    // Mobile OTP verification removed: student accounts created by Admin/Super Admin are immediately active.
+    const verifiedOnCreate = true;
+    const initialStatus = 'active';
 
     if (parsed.temporaryPassword) {
       const internalEmail = buildSyntheticStudentEmail(rollHmac);

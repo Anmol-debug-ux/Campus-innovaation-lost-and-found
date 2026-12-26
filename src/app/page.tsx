@@ -453,7 +453,7 @@ export default async function HomePage() {
             ],
             [
               'How do students log in?',
-              'Students sign in using their normalized MMMUT roll number and password backed by server-verified Firebase Auth and mobile OTP.',
+              'Students sign in using their normalized MMMUT roll number and password backed by server-verified Firebase Auth.',
             ],
             [
               'Where should handovers happen?',

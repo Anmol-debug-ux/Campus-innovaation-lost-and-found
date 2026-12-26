@@ -418,7 +418,7 @@ export function AdminConsole({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               defaultChecked
               className="h-4 w-4 accent-blue"
             />
-            Mark account active immediately (bypass pending OTP when provisioned by Admin/Super Admin)
+            Mark account active immediately (ready to log in right away)
           </label>
           <button type="submit" disabled={memberBusy} className="btn text-sm">
             {memberBusy ? 'Adding…' : 'Create / Authorize Member'}

@@ -51,8 +51,6 @@ export function LoginForm({
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [otpChallengeId, setOtpChallengeId] = useState<string | null>(null);
-  const [otpCode, setOtpCode] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,20 +79,12 @@ export function LoginForm({
         });
         const body = (await res.json()) as {
           ok: boolean;
-          data?: { requiresOtp: boolean; otpChallengeId?: string; customToken?: string };
+          data?: { customToken?: string };
           error?: { message: string };
         };
 
         if (!res.ok || !body.ok) {
           setErrorMsg(body.error?.message || 'Unable to sign in.');
-          return;
-        }
-
-        if (body.data?.requiresOtp && body.data.otpChallengeId) {
-          setOtpChallengeId(body.data.otpChallengeId);
-          setStatusMsg(
-            'Mobile OTP verification is required to activate this session. Complete verification via Firebase Phone Auth or enter your 6-digit code.'
-          );
           return;
         }
 
@@ -143,39 +133,6 @@ export function LoginForm({
     }
   }
 
-  async function handleOtpSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!otpChallengeId) return;
-    setBusy(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetch('/api/auth/otp/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ challengeId: otpChallengeId, code: otpCode }),
-      });
-      const body = (await res.json()) as {
-        ok: boolean;
-        data?: { customToken?: string };
-        error?: { message: string };
-      };
-      if (!res.ok || !body.ok) {
-        setErrorMsg(body.error?.message || 'OTP verification failed.');
-        return;
-      }
-      const clientAuth = getFirebaseClientAuth();
-      if (clientAuth && body.data?.customToken) {
-        await signInWithCustomToken(clientAuth, body.data.customToken).catch(() => undefined);
-      }
-      router.push(safeNext);
-      router.refresh();
-    } catch {
-      setErrorMsg('Could not verify OTP. Try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="wrap max-w-md space-y-5 py-12">
       <div className="space-y-3 text-center">
@@ -202,55 +159,34 @@ export function LoginForm({
         )}
       </div>
 
-      {!otpChallengeId ? (
-        <form onSubmit={handleSubmit} className="bento space-y-4 p-6">
-          <label className="block text-sm font-medium">
-            {cfg.idLabel}
-            <input
-              name="identifier"
-              required
-              autoComplete={cfg.isEmail ? 'email' : 'username'}
-              type={cfg.isEmail ? 'email' : 'text'}
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              className="field mt-1"
-            />
-          </label>
-          <label className="block text-sm font-medium">
-            Password
-            <PasswordInput
-              name="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="field mt-1"
-            />
-          </label>
-          <button type="submit" disabled={busy} className="btn w-full">
-            {busy ? 'Signing in…' : 'Log in'}
-          </button>
-        </form>
-      ) : (
-        <form onSubmit={handleOtpSubmit} className="bento space-y-4 p-6">
-          <label className="block text-sm font-medium">
-            6-digit mobile OTP
-            <input
-              name="otp"
-              required
-              inputMode="numeric"
-              pattern="\d{6}"
-              maxLength={6}
-              value={otpCode}
-              onChange={(e) => setOtpCode(e.target.value)}
-              className="field mt-1 tracking-widest"
-            />
-          </label>
-          <button type="submit" disabled={busy} className="btn w-full">
-            {busy ? 'Verifying…' : 'Verify OTP'}
-          </button>
-        </form>
-      )}
+      <form onSubmit={handleSubmit} className="bento space-y-4 p-6">
+        <label className="block text-sm font-medium">
+          {cfg.idLabel}
+          <input
+            name="identifier"
+            required
+            autoComplete={cfg.isEmail ? 'email' : 'username'}
+            type={cfg.isEmail ? 'email' : 'text'}
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            className="field mt-1"
+          />
+        </label>
+        <label className="block text-sm font-medium">
+          Password
+          <PasswordInput
+            name="password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="field mt-1"
+          />
+        </label>
+        <button type="submit" disabled={busy} className="btn w-full">
+          {busy ? 'Signing in…' : 'Log in'}
+        </button>
+      </form>
 
       {errorMsg && (
         <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
