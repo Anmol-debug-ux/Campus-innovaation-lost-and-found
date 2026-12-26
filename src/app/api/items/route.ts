@@ -38,10 +38,12 @@ export async function GET(request: Request) {
       limit: Number(url.searchParams.get('limit') ?? 20) || 20,
     });
 
-    return okResponse(result.items, {
+    const res = okResponse(result.items, {
       requestId,
       meta: { nextCursor: result.nextCursor },
     });
+    res.headers.set('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
+    return res;
   } catch (err) {
     return errorResponse(err, requestId);
   }

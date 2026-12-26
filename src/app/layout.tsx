@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
-import { Bricolage_Grotesque, Figtree } from 'next/font/google';
+import { Figtree, Plus_Jakarta_Sans } from 'next/font/google';
 import { Footer, Nav } from '@/components/ui';
 import './globals.css';
 
-const bricolage = Bricolage_Grotesque({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  weight: ['600', '700', '800'],
-  variable: '--font-bricolage',
+  weight: ['300', '400', '500', '600', '700', '800'],
+  variable: '--font-jakarta',
   display: 'swap',
 });
 
@@ -20,7 +20,7 @@ const figtree = Figtree({
 export const metadata: Metadata = {
   title: 'LostLink — MMMUT Gorakhpur Lost & Found',
   description:
-    'Security-first campus lost and found desk for Madan Mohan Malaviya University of Technology, Gorakhpur.',
+    'Modern, security-first campus lost and found desk for Madan Mohan Malaviya University of Technology, Gorakhpur.',
 };
 
 export default function RootLayout({
@@ -29,8 +29,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${bricolage.variable} ${figtree.variable}`}>
-      <body className="flex min-h-screen flex-col">
+    <html lang="en" className={`${jakarta.variable} ${figtree.variable}`}>
+      <body className="flex min-h-screen flex-col bg-paper text-navy">
         <Nav />
         <main className="flex-1">{children}</main>
         <Footer />

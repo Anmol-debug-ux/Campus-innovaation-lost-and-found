@@ -106,7 +106,7 @@ export function CampusMap({
   return (
     <section
       aria-label="LostLink schematic campus map for MMMUT Gorakhpur"
-      className="space-y-3 rounded-2xl border border-navy/15 bg-white p-4 shadow-sm"
+      className="space-y-3 rounded-3xl border border-navy/[0.06] bg-white p-5 shadow-bento"
     >
       {/* Header + Zoom controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
