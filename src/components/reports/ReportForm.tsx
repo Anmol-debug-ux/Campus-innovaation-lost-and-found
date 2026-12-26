@@ -179,8 +179,17 @@ export function ReportForm({ kind }: { kind: ItemKind }) {
 
     const fd = new FormData(e.currentTarget);
     const customPrompt = String(fd.get('verificationPrompt') ?? '').trim();
+    const verificationQuestion = String(fd.get('verificationQuestion') ?? '').trim();
+    const verificationAnswer = String(fd.get('verificationAnswer') ?? '').trim();
     const custodyNote = String(fd.get('custodyLocationNote') ?? '').trim();
     const conditionRaw = String(fd.get('condition') ?? '').trim();
+
+    if (kind === 'found' && (verificationQuestion.length < 8 || verificationAnswer.length < 2)) {
+      setErrorMsg(
+        'Please enter a clear ownership verification question (8+ chars) and correct answer (2+ chars).'
+      );
+      return;
+    }
 
     const payload: Record<string, unknown> = {
       kind,
@@ -197,7 +206,15 @@ export function ReportForm({ kind }: { kind: ItemKind }) {
       condition: conditionRaw ? (conditionRaw as ItemCondition) : null,
       isHighValue: fd.get('isHighValue') === 'on',
       identifyingDetails: String(fd.get('identifyingDetails') ?? '').trim(),
-      verificationPrompts: customPrompt ? [customPrompt] : [],
+      verificationPrompts:
+        kind === 'found' && verificationQuestion
+          ? [verificationQuestion]
+          : customPrompt
+            ? [customPrompt]
+            : [],
+      ...(kind === 'found'
+        ? { verificationQuestion, verificationAnswer }
+        : {}),
       custodyType:
         kind === 'found'
           ? (String(fd.get('custodyType') ?? 'with_finder') as CustodyType)
@@ -337,15 +354,55 @@ export function ReportForm({ kind }: { kind: ItemKind }) {
           />
         </label>
 
-        <label className="block text-xs font-semibold text-slate-700">
-          Optional ownership verification question for claimants (private)
-          <input
-            name="verificationPrompt"
-            maxLength={200}
-            className="field mt-1.5"
-            placeholder="e.g., What wallpaper or sticker is on the cover?"
-          />
-        </label>
+        {kind === 'found' ? (
+          <div className="space-y-3 rounded-3xl border border-amber-300/70 bg-amber-50/50 p-4">
+            <div>
+              <h2 className="font-display text-sm font-bold text-amber-950">
+                Owner Verification Question &amp; Answer (Required)
+              </h2>
+              <p className="mt-0.5 text-[11px] text-amber-900/80">
+                Ask something only the genuine owner knows (e.g., &ldquo;What sticker is on the back of this bottle?&rdquo;). The answer is salted &amp; hashed server-side and NEVER shown publicly.
+              </p>
+            </div>
+            <label className="block text-xs font-semibold text-amber-950">
+              Verification question *
+              <input
+                name="verificationQuestion"
+                required
+                minLength={8}
+                maxLength={200}
+                className="field mt-1.5"
+                placeholder="e.g., What sticker is attached to the back of this bottle?"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-amber-950">
+              Correct answer (hidden &amp; hashed — case-insensitive) *
+              <input
+                name="verificationAnswer"
+                type="password"
+                required
+                minLength={2}
+                maxLength={100}
+                autoComplete="off"
+                className="field mt-1.5"
+                placeholder="e.g., Batman"
+              />
+            </label>
+            <p className="text-[10px] text-amber-900/70">
+              A correct answer is an ownership signal — high-value, suspicious, or competing claims still go to Admin review.
+            </p>
+          </div>
+        ) : (
+          <label className="block text-xs font-semibold text-slate-700">
+            Optional extra clue prompt (private)
+            <input
+              name="verificationPrompt"
+              maxLength={200}
+              className="field mt-1.5"
+              placeholder="e.g., What wallpaper or sticker is on the cover?"
+            />
+          </label>
+        )}
 
         {/* REAL PHOTO UPLOAD DROPZONE (up to 3 compressed photos) */}
         <div className="space-y-2.5">

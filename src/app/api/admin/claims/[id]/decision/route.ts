@@ -38,6 +38,32 @@ export async function POST(
       finderUid: string;
     };
 
+    // Prevent multiple conflicting claims from independently being approved for QR handover.
+    if (parsed.decision === 'approve') {
+      const siblings = await db
+        .collection('claims')
+        .where('itemId', '==', claim.itemId)
+        .limit(30)
+        .get();
+      const conflict = siblings.docs.find((d) => {
+        if (d.id === id) return false;
+        const other = d.data() as { status?: string; workflowStatus?: string };
+        return (
+          other.workflowStatus === 'READY_FOR_HANDOVER' ||
+          other.workflowStatus === 'APPROVED' ||
+          other.workflowStatus === 'RETURNED' ||
+          other.status === 'handover_pending' ||
+          other.status === 'completed'
+        );
+      });
+      if (conflict) {
+        throw new AppError(
+          'CONFLICT',
+          `Another claim (${conflict.id}) is already approved or completed for this item. Reject or cancel it first.`
+        );
+      }
+    }
+
     const now = new Date().toISOString();
     const batch = db.batch();
     const nextClaimStatus =
@@ -48,9 +74,16 @@ export async function POST(
         : parsed.decision === 'reject'
           ? 'rejected'
           : 'needs_info';
+    const nextWorkflowStatus =
+      parsed.decision === 'approve'
+        ? 'READY_FOR_HANDOVER'
+        : parsed.decision === 'reject'
+          ? 'REJECTED'
+          : 'PENDING_ADMIN_REVIEW';
 
     batch.update(claimRef, {
       status: nextClaimStatus,
+      workflowStatus: nextWorkflowStatus,
       reviewedByUid: session.uid,
       reviewNote: parsed.note ?? null,
       updatedAt: now,

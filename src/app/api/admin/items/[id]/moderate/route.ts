@@ -80,6 +80,56 @@ export async function POST(
         }
         await matchBatch.commit();
         matchCount = matches.length;
+
+        // Notify both Lost and Found report owners for credible matches (deduplicated!).
+        const credible = matches.filter((m) => m.score >= 50).slice(0, 5);
+        await Promise.all(
+          credible.map(async (m) => {
+            const otherId = target.kind === 'lost' ? m.foundItemId : m.lostItemId;
+            const otherPriv = await db.collection('itemsPrivate').doc(otherId).get();
+            const otherOwnerUid = otherPriv.data()?.reporterUid as string | undefined;
+            const otherItem = pool.find((p) => p.id === otherId);
+
+            await writeAuditLog({
+              actorUid: session.uid,
+              actorRole: 'system',
+              action: 'match.identified',
+              severity: 'info',
+              targetType: 'item',
+              targetId: m.id,
+              ip: getClientIp(request),
+              diffSummary: { score: m.score, confidence: m.confidence },
+              requestId,
+            });
+
+            if (reporterUid) {
+              await sendNotification({
+                recipientUid: reporterUid,
+                type: 'match_suggested',
+                title: `Possible match (${m.score}%) found`,
+                body: otherItem
+                  ? `"${otherItem.name}" at ${otherItem.locationLabel} may match your report. Suggestion only — verify ownership to claim.`
+                  : `A ${m.confidence}-confidence match candidate was found for your report.`,
+                actionUrl: `/item/${otherId}`,
+                entityRef: { type: 'match', id: m.id },
+                dedupeKey: `match:${m.id}:${reporterUid}`,
+                channels: ['in_app'],
+              }).catch(() => false);
+            }
+            if (otherOwnerUid && otherOwnerUid !== reporterUid) {
+              await sendNotification({
+                recipientUid: otherOwnerUid,
+                type: 'match_suggested',
+                title: `Possible match (${m.score}%) found`,
+                body: `"${target.name}" at ${target.locationLabel} may match your report. Check details before proceeding.`,
+                actionUrl: `/item/${target.id}`,
+                entityRef: { type: 'match', id: m.id },
+                dedupeKey: `match:${m.id}:${otherOwnerUid}`,
+                channels: ['in_app'],
+              }).catch(() => false);
+            }
+          })
+        );
       }
 
       if (reporterUid) {

@@ -66,6 +66,7 @@ export interface ItemAttributes {
 /** Public-facing projection stored in `itemsPublic/{id}`. Strictly PII-free. */
 export interface PublicItemReport extends AuditMetadata {
   id: string;
+  reportCode?: string;
   kind: ItemKind;
   name: string;
   category: ItemCategory;
@@ -80,17 +81,23 @@ export interface PublicItemReport extends AuditMetadata {
   condition?: ItemCondition | null;
   status: ItemStatus;
   isHighValue: boolean;
+  hasVerificationQuestion?: boolean;
+  returnedAt?: TimestampISO | null;
+  resolvedByFoundItemId?: string | null;
   approvedAt: TimestampISO | null;
 }
 
 /** Restricted private record stored in `itemsPrivate/{id}`. Never exposed publicly. */
 export interface PrivateItemDetails {
   itemId: string;
+  reportCode?: string;
   reporterUid: string;
   reporterRole: UserRole;
   exactGeo: GeoPointDTO | null;
   identifyingDetails: string;
   verificationPrompts: string[];
+  verificationVersion?: number;
+  duplicateWarnings?: DuplicateCandidate[];
   custodyType: CustodyType | null;
   custodyLocationNote: string | null;
   contactPreference: ContactPreference;
@@ -122,6 +129,9 @@ export interface CreateItemInput {
   isHighValue?: boolean;
   identifyingDetails: string;
   verificationPrompts?: string[];
+  verificationQuestion?: string;
+  verificationAnswer?: string;
+  duplicateWarnings?: DuplicateCandidate[];
   custodyType?: CustodyType | null;
   custodyLocationNote?: string | null;
   contactPreference?: ContactPreference;

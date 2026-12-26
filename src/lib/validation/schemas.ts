@@ -205,6 +205,8 @@ export const createItemSchema = z.object({
   isHighValue: z.boolean().optional(),
   identifyingDetails: z.string().trim().min(5).max(1000),
   verificationPrompts: z.array(z.string().trim().min(3).max(200)).max(5).optional(),
+  verificationQuestion: z.string().trim().min(8).max(200).optional(),
+  verificationAnswer: z.string().trim().min(2).max(100).optional(),
   custodyType: z
     .enum(['with_finder', 'department_office', 'security_desk', 'lost_found_office'])
     .nullable()
@@ -213,9 +215,19 @@ export const createItemSchema = z.object({
   contactPreference: z.enum(['in_app', 'email', 'phone']).optional(),
 });
 
+export const updateVerificationSchema = z.object({
+  verificationQuestion: z.string().trim().min(8).max(200),
+  verificationAnswer: z.string().trim().min(2).max(100),
+});
+
+export const verifyClaimAnswerSchema = z.object({
+  answer: z.string().trim().min(1).max(120),
+});
+
 export const createClaimSchema = z.object({
   itemId: z.string().trim().min(1).max(128),
   relatedLostItemId: z.string().trim().min(1).max(128).nullable().optional(),
+  verificationAnswer: z.string().trim().min(1).max(120).optional(),
   answers: z
     .array(
       z.object({

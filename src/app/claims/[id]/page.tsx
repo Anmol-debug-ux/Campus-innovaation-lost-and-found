@@ -45,10 +45,12 @@ export default async function ClaimDetailPage({
       claimId={claim.id}
       itemId={claim.itemId}
       initialStatus={claim.status}
+      initialWorkflowStatus={claim.workflowStatus}
       answers={isClaimant || isAdmin ? claim.answers : undefined}
       initialMessages={messages}
       initialHandover={handover}
       isClaimant={isClaimant}
+      isFinder={isFinder}
     />
   );
 }
