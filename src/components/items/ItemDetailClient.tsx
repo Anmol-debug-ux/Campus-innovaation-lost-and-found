@@ -22,6 +22,7 @@ export function ItemDetailClient({
   const router = useRouter();
   const [item, setItem] = useState(initialItem);
   const [matches, setMatches] = useState(initialMatches);
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [claimOpen, setClaimOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [abuseOpen, setAbuseOpen] = useState(false);
@@ -166,19 +167,51 @@ export function ItemDetailClient({
 
   return (
     <div className="wrap space-y-6">
-      <div className="space-y-3">
-        <div className="flex flex-wrap gap-2">
-          <Badge text={item.kind} />
-          <Badge text={item.category} tone="neutral" />
-          <Badge text={item.status} tone="found" />
-          {item.condition && <Badge text={`Condition: ${item.condition}`} tone="neutral" />}
+      <div className="bento grid gap-6 md:grid-cols-12 md:items-start">
+        {item.photoUrls?.length > 0 && (
+          <div className="space-y-2 md:col-span-5">
+            <div className="overflow-hidden rounded-3xl border border-navy/[0.06] bg-paper">
+              {/* eslint-disable-next-line @next/next/no-img-element -- served from cached immutable photo API */}
+              <img
+                src={item.photoUrls[activePhotoIdx]?.url ?? item.photoUrls[0]!.url}
+                alt={item.photoUrls[activePhotoIdx]?.alt || item.name}
+                className="h-64 w-full object-cover sm:h-72"
+              />
+            </div>
+            {item.photoUrls.length > 1 && (
+              <div className="flex gap-2">
+                {item.photoUrls.map((p, idx) => (
+                  <button
+                    key={p.storagePath || idx}
+                    type="button"
+                    onClick={() => setActivePhotoIdx(idx)}
+                    className={`overflow-hidden rounded-2xl border-2 transition ${
+                      idx === activePhotoIdx ? 'border-amber-500' : 'border-transparent opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- served from cached immutable photo API */}
+                    <img src={p.url} alt={p.alt || item.name} className="h-14 w-14 object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className={`space-y-3 ${item.photoUrls?.length > 0 ? 'md:col-span-7' : 'md:col-span-12'}`}>
+          <div className="flex flex-wrap gap-2">
+            <Badge text={item.kind} />
+            <Badge text={item.category} tone="neutral" />
+            <Badge text={item.status} tone={item.status === 'approved' ? 'success' : 'warning'} />
+            {item.condition && <Badge text={`Condition: ${item.condition}`} tone="neutral" />}
+          </div>
+          <h1 className="font-display text-3xl font-light text-navy sm:text-4xl">{item.name}</h1>
+          <p className="text-sm leading-relaxed text-slate-600">{item.publicDescription}</p>
+          <p className="pt-1 text-xs text-slate-500">
+            Area: <strong className="text-navy">{item.locationLabel}</strong> (~{item.approxGeo.radiusMeters} m public radius) · Date:{' '}
+            <strong className="text-navy">{item.eventDate}</strong> · Window: <strong className="text-navy">{item.approxTimeSlot}</strong>
+          </p>
         </div>
-        <h1 className="text-3xl font-extrabold">{item.name}</h1>
-        <p className="text-navy/85">{item.publicDescription}</p>
-        <p className="text-sm text-navy/65">
-          Area: <strong>{item.locationLabel}</strong> (~{item.approxGeo.radiusMeters} m public radius) · Date:{' '}
-          <strong>{item.eventDate}</strong> · Time window: <strong>{item.approxTimeSlot}</strong>
-        </p>
       </div>
 
       {privateDetails && (

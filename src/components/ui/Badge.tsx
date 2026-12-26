@@ -3,12 +3,12 @@ import { cnLabel } from './utils';
 export type BadgeTone = 'lost' | 'found' | 'neutral' | 'success' | 'danger' | 'warning';
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  lost: 'bg-amber-100 text-amber-900',
-  found: 'bg-cyan/20 text-navy',
-  neutral: 'bg-navy/10 text-navy',
-  success: 'bg-emerald-100 text-emerald-900',
-  danger: 'bg-red-100 text-red-900',
-  warning: 'bg-orange-100 text-orange-900',
+  lost: 'bg-rose-50 text-rose-700 ring-1 ring-rose-500/15',
+  found: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-500/15',
+  neutral: 'bg-slate-100 text-slate-700 ring-1 ring-slate-500/10',
+  success: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-500/15',
+  danger: 'bg-red-50 text-red-700 ring-1 ring-red-500/15',
+  warning: 'bg-amber-50 text-amber-700 ring-1 ring-amber-500/15',
 };
 
 export function Badge({
@@ -23,7 +23,7 @@ export function Badge({
 
   return (
     <span
-      className={`inline-block rounded px-2 py-0.5 text-xs font-semibold capitalize ${TONE_CLASSES[resolved]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${TONE_CLASSES[resolved]}`}
     >
       {cnLabel(text)}
     </span>

@@ -164,11 +164,28 @@ export const itemGeoSchema = z.object({
   lng: z.number().min(-180).max(180),
 });
 
+export const itemPhotoSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (u) =>
+        u.startsWith('/api/uploads/photo/') ||
+        u.startsWith('https://firebasestorage.googleapis.com/') ||
+        u.startsWith('https://storage.googleapis.com/'),
+      'Photo URL must be a verified LostLink upload.'
+    ),
+  storagePath: z.string().trim().min(3).max(300),
+  alt: z.string().trim().max(120).default('Uploaded item photograph'),
+});
+
 export const createItemSchema = z.object({
   kind: z.enum(['lost', 'found']),
   name: z.string().trim().min(3).max(100),
   category: z.enum(ITEM_CATEGORIES),
   publicDescription: z.string().trim().min(10).max(1000),
+  photos: z.array(itemPhotoSchema).max(3).optional(),
   campusLocationId: z.string().trim().min(2).max(64),
   exactGeo: itemGeoSchema.nullable().optional(),
   eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD date format.'),
