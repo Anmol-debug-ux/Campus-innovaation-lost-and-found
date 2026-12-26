@@ -1,6 +1,7 @@
-import { getAdminDb } from '@/lib/firebase/admin';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase/admin';
 import { adminReviewRegistrationSchema } from '@/lib/validation/schemas';
 import { writeAuditLog } from '@/server/audit/logger';
+import { setVerifiedCustomClaims } from '@/server/auth/customClaims';
 import { requireAdminPermission } from '@/server/auth/session';
 import {
   errorResponse,
@@ -30,6 +31,7 @@ export async function POST(
     }
 
     const reqData = snap.data() as {
+      uid?: string | null;
       rollHmac: string;
       rollNumberMasked: string;
       department: string;
@@ -44,8 +46,8 @@ export async function POST(
 
     const now = new Date().toISOString();
     const nextStatus = parsed.decision === 'approve' ? 'approved' : 'rejected';
-
     const batch = db.batch();
+
     batch.update(ref, {
       status: nextStatus,
       reviewedByUid: session.uid,
@@ -60,10 +62,39 @@ export async function POST(
         department: reqData.department,
         batchYear: reqData.batchYear,
         eligible: true,
-        registeredUid: null,
+        registeredUid: reqData.uid ?? null,
         phoneLast4: reqData.phoneLast4,
         addedByUid: session.uid,
         createdAt: now,
+      });
+
+      // Enable the Auth user created at signup so their exact password works immediately!
+      if (reqData.uid) {
+        const auth = getAdminAuth();
+        await auth.updateUser(reqData.uid, { disabled: false }).catch(() => undefined);
+        await setVerifiedCustomClaims(reqData.uid, {
+          role: 'student',
+          verified: true,
+          phoneVerified: true,
+        });
+        batch.update(db.collection('rollNumberDirectory').doc(reqData.rollHmac), {
+          status: 'active',
+          updatedAt: now,
+        });
+        batch.update(db.collection('users').doc(reqData.uid), {
+          accountStatus: 'active',
+          phoneVerified: true,
+          updatedAt: now,
+        });
+      }
+    } else if (parsed.decision === 'reject' && reqData.uid) {
+      batch.update(db.collection('rollNumberDirectory').doc(reqData.rollHmac), {
+        status: 'disabled',
+        updatedAt: now,
+      });
+      batch.update(db.collection('users').doc(reqData.uid), {
+        accountStatus: 'disabled',
+        updatedAt: now,
       });
     }
 
@@ -77,11 +108,22 @@ export async function POST(
       targetType: 'registration',
       targetId: id,
       ip: getClientIp(request),
-      diffSummary: { decision: parsed.decision, rollMasked: reqData.rollNumberMasked },
+      diffSummary: {
+        decision: parsed.decision,
+        rollMasked: reqData.rollNumberMasked,
+        accountActivated: Boolean(parsed.decision === 'approve' && reqData.uid),
+      },
       requestId,
     });
 
-    return okResponse({ id, status: nextStatus }, { requestId });
+    return okResponse(
+      {
+        id,
+        status: nextStatus,
+        accountActivated: Boolean(parsed.decision === 'approve' && reqData.uid),
+      },
+      { requestId }
+    );
   } catch (err) {
     return errorResponse(err, requestId);
   }
