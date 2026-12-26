@@ -411,13 +411,13 @@ export default async function HomePage() {
             {
               step: '02',
               title: 'Verify ownership',
-              body: 'Rule-based matching highlights candidates with transparent reasons. Claimants answer private questions reviewed by admins.',
+              body: 'Rule-based matching highlights candidates with transparent reasons. Claimants answer the Finder’s private verification question directly.',
               icon: ShieldCheck,
             },
             {
               step: '03',
-              title: 'Staffed handover',
-              body: 'After approval, directions to a staffed MMMUT desk unlock with a one-time 6-digit handover confirmation code.',
+              title: 'Direct QR handover',
+              body: 'Once the Finder’s verification question is answered, generate a single-use 10-minute QR code for the Finder to scan and complete return.',
               icon: CheckCircle2,
             },
           ].map((item) => {
@@ -457,7 +457,7 @@ export default async function HomePage() {
             ],
             [
               'Where should handovers happen?',
-              'At an approved staffed campus desk (Main Gate Security Desk, Central Library, Academic Blocks, or Admin Block) after approval.',
+              'Meet at a safe public MMMUT campus spot (like Main Gate, Central Library, Academic Blocks, or Admin Block) and let the Finder scan your single-use handover QR.',
             ],
           ].map(([q, a]) => (
             <details key={q} className="group py-3.5">

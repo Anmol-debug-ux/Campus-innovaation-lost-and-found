@@ -35,10 +35,7 @@ export default async function ClaimDetailPage({
   const isAdmin = isAdminRole(session.role);
   if (!isClaimant && !isFinder && !isAdmin) notFound();
 
-  const [messages, handover] = await Promise.all([
-    listClaimMessages(id).catch(() => []),
-    firestoreClaimRepository.getHandoverByClaim(id).catch(() => null),
-  ]);
+  const messages = await listClaimMessages(id).catch(() => []);
 
   return (
     <ClaimDetailClient
@@ -49,7 +46,6 @@ export default async function ClaimDetailPage({
       initialVerificationPassed={Boolean(claim.verificationPassed)}
       answers={isClaimant || isAdmin ? claim.answers : undefined}
       initialMessages={messages}
-      initialHandover={handover}
       isClaimant={isClaimant}
       isFinder={isFinder}
     />
