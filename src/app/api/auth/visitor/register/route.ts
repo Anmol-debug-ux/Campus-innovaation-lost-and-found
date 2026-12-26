@@ -11,6 +11,7 @@ import {
 } from '@/server/security/apiResponse';
 import { enforceSameOrigin } from '@/server/security/csrf';
 import { enforceRateLimit } from '@/server/security/rateLimit';
+import { AppError } from '@/server/security/errors';
 
 export async function POST(request: Request) {
   const requestId = makeRequestId();
@@ -23,12 +24,24 @@ export async function POST(request: Request) {
 
     const parsed = visitorRegisterSchema.parse(await request.json());
     const auth = getAdminAuth();
-    const userRecord = await auth.createUser({
-      email: parsed.email,
-      password: parsed.password,
-      displayName: parsed.displayName,
-      emailVerified: false,
-    });
+    let userRecord;
+    try {
+      userRecord = await auth.createUser({
+        email: parsed.email,
+        password: parsed.password,
+        displayName: parsed.displayName,
+        emailVerified: false,
+      });
+    } catch (authErr) {
+      const code = (authErr as { code?: string })?.code;
+      if (code === 'auth/email-already-exists') {
+        throw new AppError('CONFLICT', 'An account with this email address already exists.');
+      }
+      if (code === 'auth/invalid-password') {
+        throw new AppError('VALIDATION_ERROR', 'Password does not meet security requirements.');
+      }
+      throw authErr;
+    }
 
     // Server always assigns visitor role — ignores any role supplied by client.
     await setVerifiedCustomClaims(userRecord.uid, {

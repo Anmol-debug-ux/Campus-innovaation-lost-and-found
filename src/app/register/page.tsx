@@ -9,12 +9,29 @@ export default function RegisterPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
+  function formatApiError(error?: { message?: string; details?: Record<string, string[]> }): string {
+    if (error?.details) {
+      const first = Object.entries(error.details)
+        .flatMap(([field, msgs]) => msgs.map((m) => `${field}: ${m}`))
+        .join(' ');
+      if (first) return first;
+    }
+    return error?.message || 'Registration failed.';
+  }
+
+  function normalizePhoneInput(raw: string): string {
+    const trimmed = raw.trim().replace(/[\s-]/g, '');
+    if (/^\d{10}$/.test(trimmed)) return `+91${trimmed}`;
+    return trimmed;
+  }
+
   async function onSubmitStudent(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     setErrorMsg(null);
     setStatusMsg(null);
-    const fd = new FormData(e.currentTarget);
+    const formEl = e.currentTarget;
+    const fd = new FormData(formEl);
 
     try {
       const res = await fetch('/api/auth/student/register-request', {
@@ -25,21 +42,21 @@ export default function RegisterPage() {
           fullName: String(fd.get('fullName') ?? ''),
           department: String(fd.get('department') ?? ''),
           batchYear: Number(fd.get('batchYear') ?? 2026),
-          phoneE164: String(fd.get('phoneE164') ?? ''),
+          phoneE164: normalizePhoneInput(String(fd.get('phoneE164') ?? '')),
           password: String(fd.get('password') ?? ''),
         }),
       });
       const body = (await res.json()) as {
         ok: boolean;
         data?: { message?: string };
-        error?: { message?: string };
+        error?: { message?: string; details?: Record<string, string[]> };
       };
       if (!res.ok || !body.ok) {
-        setErrorMsg(body.error?.message || 'Registration failed.');
+        setErrorMsg(formatApiError(body.error));
         return;
       }
       setStatusMsg(body.data?.message || 'Request submitted.');
-      e.currentTarget.reset();
+      formEl.reset();
     } catch {
       setErrorMsg('Unable to submit registration request right now.');
     } finally {
@@ -52,7 +69,8 @@ export default function RegisterPage() {
     setBusy(true);
     setErrorMsg(null);
     setStatusMsg(null);
-    const fd = new FormData(e.currentTarget);
+    const formEl = e.currentTarget;
+    const fd = new FormData(formEl);
 
     try {
       const res = await fetch('/api/auth/visitor/register', {
@@ -67,14 +85,14 @@ export default function RegisterPage() {
       const body = (await res.json()) as {
         ok: boolean;
         data?: { message?: string };
-        error?: { message?: string };
+        error?: { message?: string; details?: Record<string, string[]> };
       };
       if (!res.ok || !body.ok) {
-        setErrorMsg(body.error?.message || 'Visitor signup failed.');
+        setErrorMsg(formatApiError(body.error));
         return;
       }
       setStatusMsg(body.data?.message || 'Visitor account created.');
-      e.currentTarget.reset();
+      formEl.reset();
     } catch {
       setErrorMsg('Unable to create visitor account right now.');
     } finally {
@@ -140,8 +158,8 @@ export default function RegisterPage() {
             </label>
           </div>
           <label className="block text-sm font-medium">
-            Mobile number (E.164 format)
-            <input name="phoneE164" required className="field mt-1" placeholder="+919876543210" />
+            Mobile number (10-digit Indian or +91 E.164)
+            <input name="phoneE164" required className="field mt-1" placeholder="9876543210 or +919876543210" />
           </label>
           <label className="block text-sm font-medium">
             Password (8+ chars, letters & numbers)

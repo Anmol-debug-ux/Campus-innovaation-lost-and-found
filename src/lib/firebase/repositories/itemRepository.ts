@@ -51,11 +51,8 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
       }
 
       if (filters.kind) q = q.where('kind', '==', filters.kind);
-      if (filters.category) q = q.where('category', '==', filters.category);
-      if (filters.locationId) q = q.where('campusLocationId', '==', filters.locationId);
-      if (filters.from) q = q.where('eventDate', '>=', filters.from);
-      if (filters.to) q = q.where('eventDate', '<=', filters.to);
-
+      // Apply optional category/location facets safely in memory to avoid missing
+      // combinatorial composite indexes across arbitrary filter selections.
       const direction = filters.sort === 'oldest' ? 'asc' : 'desc';
       q = q.orderBy('eventDate', direction);
 
@@ -64,9 +61,24 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
         if (cursorSnap.exists) q = q.startAfter(cursorSnap);
       }
 
-      const snap = await q.limit(limit + 1).get();
-      let items = snap.docs.slice(0, limit).map((d) => d.data() as PublicItemReport);
+      const fetchCap = filters.category || filters.locationId || filters.from || filters.to || filters.q
+        ? Math.min(200, Math.max(limit * 4, 80))
+        : limit + 1;
+      const snap = await q.limit(fetchCap).get();
+      let items = snap.docs.map((d) => d.data() as PublicItemReport);
 
+      if (filters.category) {
+        items = items.filter((item) => item.category === filters.category);
+      }
+      if (filters.locationId) {
+        items = items.filter((item) => item.campusLocationId === filters.locationId);
+      }
+      if (filters.from) {
+        items = items.filter((item) => item.eventDate >= filters.from!);
+      }
+      if (filters.to) {
+        items = items.filter((item) => item.eventDate <= filters.to!);
+      }
       if (filters.q?.trim()) {
         const needle = filters.q.trim().toLowerCase();
         items = items.filter((item) =>
@@ -76,9 +88,11 @@ export function createFirestoreItemRepository(actorRole: UserRole = 'student'): 
         );
       }
 
+      const page = items.slice(0, limit);
+      const hasMore = items.length > limit;
       return {
-        items,
-        nextCursor: snap.docs.length > limit ? snap.docs[limit - 1]?.id ?? null : null,
+        items: page,
+        nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
       };
     },
 

@@ -45,12 +45,20 @@ export async function POST(request: Request) {
 
     if (parsed.temporaryPassword) {
       const internalEmail = buildSyntheticStudentEmail(rollHmac);
-      const userRecord = await getAdminAuth().createUser({
-        email: internalEmail,
-        password: parsed.temporaryPassword,
-        displayName: parsed.fullName,
-        emailVerified: true,
-      });
+      const userRecord = await getAdminAuth()
+        .createUser({
+          email: internalEmail,
+          password: parsed.temporaryPassword,
+          displayName: parsed.fullName,
+          emailVerified: true,
+        })
+        .catch((authErr) => {
+          const code = (authErr as { code?: string })?.code;
+          if (code === 'auth/email-already-exists') {
+            throw new AppError('CONFLICT', 'A student account already exists for this roll number.');
+          }
+          throw authErr;
+        });
       createdUid = userRecord.uid;
 
       await setVerifiedCustomClaims(createdUid, {
