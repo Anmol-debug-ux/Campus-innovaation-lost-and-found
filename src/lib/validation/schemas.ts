@@ -106,6 +106,7 @@ export const adminCreateStudentSchema = z.object({
   batchYear: z.coerce.number().int().min(2000).max(2040),
   phoneE164: e164PhoneSchema.optional(),
   temporaryPassword: passwordSchema.optional(),
+  markVerified: z.boolean().optional(),
 });
 
 export const adminUserStatusSchema = z.object({
@@ -183,6 +184,7 @@ export const createItemSchema = z.object({
       material: z.string().trim().max(40).optional(),
     })
     .optional(),
+  condition: z.enum(['new', 'good', 'fair', 'damaged']).nullable().optional(),
   isHighValue: z.boolean().optional(),
   identifyingDetails: z.string().trim().min(5).max(1000),
   verificationPrompts: z.array(z.string().trim().min(3).max(200)).max(5).optional(),
