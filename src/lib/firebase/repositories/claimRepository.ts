@@ -203,7 +203,9 @@ export async function listRedactedClaimsForFinder(
     return {
       id: c.id,
       itemId: c.itemId,
+      flowType: c.flowType,
       status: c.status,
+      workflowStatus: c.workflowStatus,
       createdAt: c.createdAt,
       updatedAt: c.updatedAt,
     };
