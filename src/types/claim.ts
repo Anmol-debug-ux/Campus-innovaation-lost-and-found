@@ -40,10 +40,14 @@ export type ClaimWorkflowStatus =
   | 'RETURNED'
   | 'CANCELLED';
 
+export type ClaimFlowType = 'found_item_claim' | 'lost_item_offer';
+
 export interface ClaimRequest extends AuditMetadata {
   id: string;
   itemId: string;
   relatedLostItemId: string | null;
+  flowType?: ClaimFlowType;
+  offerNote?: string | null;
   claimantUid: string;
   finderUid: string;
   answers: OwnershipAnswer[];
@@ -65,6 +69,7 @@ export interface ClaimRequest extends AuditMetadata {
 export interface ClaimSummaryForParticipant {
   id: string;
   itemId: string;
+  flowType?: ClaimFlowType;
   status: ClaimStatus;
   workflowStatus?: ClaimWorkflowStatus;
   createdAt: TimestampISO;

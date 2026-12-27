@@ -59,9 +59,12 @@ export async function verifyClaimAnswerSecure(params: {
     throw new AppError('CONFLICT', 'This claim is no longer open for verification.');
   }
 
+  const isLostOffer = claim.flowType === 'lost_item_offer';
   const [itemSnap, secretSnap] = await Promise.all([
     db.collection('itemsPublic').doc(claim.itemId).get(),
-    db.collection('itemVerificationSecrets').doc(claim.itemId).get(),
+    isLostOffer
+      ? db.collection('claimVerificationSecrets').doc(claim.id).get()
+      : db.collection('itemVerificationSecrets').doc(claim.itemId).get(),
   ]);
 
   if (!itemSnap.exists) {
@@ -93,9 +96,10 @@ export async function verifyClaimAnswerSecure(params: {
     );
   }
 
-  const attemptRef = db
-    .collection('claimVerificationAttempts')
-    .doc(`${claim.itemId}__${params.actorUid}`);
+  const attemptKey = isLostOffer
+    ? `${claim.id}__${params.actorUid}`
+    : `${claim.itemId}__${params.actorUid}`;
+  const attemptRef = db.collection('claimVerificationAttempts').doc(attemptKey);
 
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
@@ -308,6 +312,19 @@ export async function verifyClaimAnswerSecure(params: {
     dedupeKey: `verification_passed:${params.claimId}`,
     channels: ['in_app'],
   });
+
+  if (isLostOffer) {
+    await sendNotification({
+      recipientUid: claim.finderUid,
+      type: 'verification_passed',
+      title: `Owner verified "${item.name}" — ready to scan QR`,
+      body: 'The lost item owner answered your verification question correctly. Scan their 10-minute QR code during handover to mark it RETURNED.',
+      actionUrl: `/claims/${params.claimId}`,
+      entityRef: { type: 'claim', id: params.claimId },
+      dedupeKey: `verification_passed_finder:${params.claimId}`,
+      channels: ['in_app'],
+    });
+  }
 
   return {
     passed: true,
