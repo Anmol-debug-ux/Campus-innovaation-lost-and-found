@@ -4,13 +4,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { QrCode, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui';
-import type { ClaimMessage, ClaimWorkflowStatus, OwnershipAnswer } from '@/types';
+import type { ClaimFlowType, ClaimMessage, ClaimWorkflowStatus, OwnershipAnswer } from '@/types';
 
 const QR_ELIGIBLE = new Set(['VERIFICATION_PASSED', 'APPROVED', 'READY_FOR_HANDOVER']);
 
 export function ClaimDetailClient({
   claimId,
   itemId,
+  flowType,
+  offerNote,
   initialStatus,
   initialWorkflowStatus,
   initialVerificationPassed = false,
@@ -21,6 +23,8 @@ export function ClaimDetailClient({
 }: {
   claimId: string;
   itemId: string;
+  flowType?: ClaimFlowType;
+  offerNote?: string | null;
   initialStatus: string;
   initialWorkflowStatus?: ClaimWorkflowStatus;
   initialVerificationPassed?: boolean;
@@ -29,6 +33,7 @@ export function ClaimDetailClient({
   isClaimant: boolean;
   isFinder?: boolean;
 }) {
+  const isLostOffer = flowType === 'lost_item_offer';
   const [status, setStatus] = useState(initialStatus);
   const [workflowStatus, setWorkflowStatus] = useState<string>(
     initialWorkflowStatus ?? initialStatus
@@ -52,7 +57,7 @@ export function ClaimDetailClient({
 
   useEffect(() => {
     if (!isClaimant || workflowStatus !== 'PENDING_VERIFICATION') return;
-    fetch(`/api/items/${itemId}/verification-question`)
+    fetch(`/api/items/${itemId}/verification-question?claimId=${encodeURIComponent(claimId)}`)
       .then((r) => r.json())
       .then((j: { ok: boolean; data?: { question?: string | null; attemptsRemaining?: number; isLocked?: boolean } }) => {
         if (j.ok && j.data) {
@@ -62,7 +67,7 @@ export function ClaimDetailClient({
         }
       })
       .catch(() => undefined);
-  }, [isClaimant, itemId, workflowStatus]);
+  }, [claimId, isClaimant, itemId, workflowStatus]);
 
   useEffect(() => {
     if (!qrExpiresAtMs) return;
@@ -216,9 +221,12 @@ export function ClaimDetailClient({
           <Link href="/claims" className="text-xs font-semibold text-amber-600 underline">
             ← Back to Claims
           </Link>
-          <h1 className="mt-1 font-display text-3xl font-light text-navy">Claim details</h1>
+          <h1 className="mt-1 font-display text-3xl font-light text-navy">
+            {isLostOffer ? 'Found-item offer' : 'Claim details'}
+          </h1>
           <p className="text-xs text-slate-500">
             Item: <Link href={`/item/${itemId}`} className="font-mono underline">{itemId}</Link>
+            {isLostOffer ? ' · Finder contacted you about your lost report' : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -258,6 +266,22 @@ export function ClaimDetailClient({
         <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900">
           {msgNotice}
         </p>
+      )}
+
+      {isLostOffer && offerNote && (
+        <section className="bento border-amber-200 bg-amber-50/40 text-xs text-amber-950">
+          <p className="font-semibold">Finder&apos;s note</p>
+          <p className="mt-1 text-amber-900">{offerNote}</p>
+        </section>
+      )}
+
+      {isLostOffer && isFinder && workflowStatus === 'PENDING_VERIFICATION' && (
+        <section className="bento border-slate-200 bg-slate-50 text-xs text-slate-700">
+          <p className="font-semibold text-navy">Waiting for owner verification</p>
+          <p className="mt-1">
+            We notified the lost item owner to answer your secret question. Once they answer correctly, they will show a 10-minute QR code for you to scan with <strong>Scan Owner QR</strong>.
+          </p>
+        </section>
       )}
 
       {/* Step 1: Pending Finder Question verification */}

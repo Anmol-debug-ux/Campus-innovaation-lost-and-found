@@ -48,9 +48,12 @@ export async function POST(
       throw new AppError('CONFLICT', 'This claim is not eligible for a handover QR code.');
     }
 
+    const isLostOffer = claim.flowType === 'lost_item_offer';
     const [itemSnap, secretSnap, siblingsSnap] = await Promise.all([
       db.collection('itemsPublic').doc(claim.itemId).get(),
-      db.collection('itemVerificationSecrets').doc(claim.itemId).get(),
+      isLostOffer
+        ? db.collection('claimVerificationSecrets').doc(claim.id).get()
+        : db.collection('itemVerificationSecrets').doc(claim.itemId).get(),
       db.collection('claims').where('itemId', '==', claim.itemId).limit(30).get(),
     ]);
 

@@ -28,14 +28,22 @@ export function ClaimsClient({
       </div>
 
       <section className="space-y-3">
-        <h2 className="text-2xl font-extrabold">Claims you submitted</h2>
+        <h2 className="text-2xl font-extrabold">Claims &amp; found offers for you</h2>
+        <p className="text-xs text-slate-500">
+          Answer the Finder&apos;s question and generate your handover QR here.
+        </p>
         {submitted.length === 0 ? (
-          <p className="tag text-sm text-navy/70">No submitted claims yet.</p>
+          <p className="tag text-sm text-navy/70">No submitted claims or found offers yet.</p>
         ) : (
           <div className="space-y-3">
             {submitted.map((c) => (
               <div key={c.id} className="tag flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold">Item ID: {c.itemId}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">Item ID: {c.itemId}</span>
+                  {c.flowType === 'lost_item_offer' && (
+                    <Badge text="Found Offer" tone="warning" />
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
                   <Badge text={c.workflowStatus ?? c.status} tone={c.workflowStatus === 'RETURNED' ? 'success' : 'found'} />
                   <Link href={`/claims/${c.id}`} className="text-xs font-semibold text-blue underline">
@@ -49,18 +57,26 @@ export function ClaimsClient({
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-2xl font-extrabold">Claims on your found reports (redacted)</h2>
+        <h2 className="text-2xl font-extrabold">Incoming claims &amp; items you&apos;re returning</h2>
+        <p className="text-xs text-slate-500">
+          Redacted view — scan the owner&apos;s 10-minute QR code during handover.
+        </p>
         {incomingRedacted.length === 0 ? (
-          <p className="tag text-sm text-navy/70">No incoming claims yet.</p>
+          <p className="tag text-sm text-navy/70">No incoming claims or return offers yet.</p>
         ) : (
           <div className="space-y-3">
             {incomingRedacted.map((c) => (
               <div key={c.id} className="tag flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold">Item ID: {c.itemId}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">Item ID: {c.itemId}</span>
+                  {c.flowType === 'lost_item_offer' && (
+                    <Badge text="Return Offer" tone="warning" />
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
-                  <Badge text={c.status} tone="neutral" />
+                  <Badge text={c.workflowStatus ?? c.status} tone={c.workflowStatus === 'RETURNED' ? 'success' : 'neutral'} />
                   <Link href={`/claims/${c.id}`} className="text-xs font-semibold text-blue underline">
-                    Open chat / handover
+                    Open chat / scan QR
                   </Link>
                 </div>
               </div>

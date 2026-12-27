@@ -41,6 +41,8 @@ export default async function ClaimDetailPage({
     <ClaimDetailClient
       claimId={claim.id}
       itemId={claim.itemId}
+      flowType={claim.flowType}
+      offerNote={claim.offerNote ?? null}
       initialStatus={claim.status}
       initialWorkflowStatus={claim.workflowStatus}
       initialVerificationPassed={Boolean(claim.verificationPassed)}

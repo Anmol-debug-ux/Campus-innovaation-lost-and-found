@@ -26,6 +26,10 @@ export function ItemDetailClient({
   const [matches, setMatches] = useState(initialMatches);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [claimOpen, setClaimOpen] = useState(false);
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [offerQuestion, setOfferQuestion] = useState('');
+  const [offerAnswer, setOfferAnswer] = useState('');
+  const [offerNote, setOfferNote] = useState('');
   const [qaOpen, setQaOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [abuseOpen, setAbuseOpen] = useState(false);
@@ -131,6 +135,48 @@ export function ItemDetailClient({
       setAnswer('');
     } catch {
       setErrorMsg('Network error submitting claim.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitFoundOffer(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    setClaimSuccessId(null);
+    try {
+      const res = await fetch(`/api/items/${item.id}/found-offer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          verificationQuestion: offerQuestion,
+          verificationAnswer: offerAnswer,
+          ...(offerNote.trim() ? { note: offerNote.trim() } : {}),
+        }),
+      });
+      const body = (await res.json()) as {
+        ok: boolean;
+        data?: { id?: string };
+        error?: { message?: string; details?: { claimId?: string[] } };
+      };
+      if (!res.ok || !body.ok || !body.data?.id) {
+        const existingId = body.error?.details?.claimId?.[0];
+        if (existingId) setClaimSuccessId(existingId);
+        setErrorMsg(body.error?.message || 'Unable to submit found-item offer.');
+        return;
+      }
+      setClaimSuccessId(body.data.id);
+      setOfferOpen(false);
+      setOfferQuestion('');
+      setOfferAnswer('');
+      setOfferNote('');
+      setStatusMsg(
+        'Owner notified! Once they answer your secret question correctly, they will show a 10-minute QR code for you to scan and complete return.'
+      );
+    } catch {
+      setErrorMsg('Network error submitting found-item offer.');
     } finally {
       setBusy(false);
     }
@@ -339,14 +385,24 @@ export function ItemDetailClient({
       <CampusMap items={[item]} selectedLocationId={item.campusLocationId} showControls />
 
       <div className="flex flex-wrap gap-3">
-        {!isOwner && item.kind === 'found' && isAuthenticated && (
+        {!isOwner && item.kind === 'found' && item.status !== 'returned' && isAuthenticated && (
           <button type="button" className="btn" onClick={() => setClaimOpen((v) => !v)}>
             Request ownership claim
           </button>
         )}
-        {!isAuthenticated && item.kind === 'found' && (
+        {!isAuthenticated && item.kind === 'found' && item.status !== 'returned' && (
           <a href={`/login/student?next=/item/${item.id}`} className="btn">
             Log in to claim
+          </a>
+        )}
+        {!isOwner && item.kind === 'lost' && item.status !== 'returned' && isAuthenticated && (
+          <button type="button" className="btn-accent" onClick={() => setOfferOpen((v) => !v)}>
+            I Found This — Inform &amp; Return
+          </button>
+        )}
+        {!isAuthenticated && item.kind === 'lost' && item.status !== 'returned' && (
+          <a href={`/login/student?next=/item/${item.id}`} className="btn-accent">
+            Log in if you found this
           </a>
         )}
         {isOwner && (
@@ -433,6 +489,57 @@ export function ItemDetailClient({
           </label>
           <button type="submit" disabled={busy} className="btn-accent text-xs">
             Save Verification Q&amp;A
+          </button>
+        </form>
+      )}
+
+      {offerOpen && !isOwner && item.kind === 'lost' && (
+        <form onSubmit={submitFoundOffer} className="bento max-w-lg space-y-3 border-amber-300 bg-amber-50/40">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-amber-950">
+              Inform Owner &amp; Return via Q&amp;A + QR
+            </h2>
+            <p className="mt-1 text-xs text-amber-900">
+              Set a verification question that only the genuine owner can answer. Once they answer correctly, they get a 10-minute QR code for you to scan and confirm return.
+            </p>
+          </div>
+          <label className="block text-xs font-semibold text-amber-950">
+            Verification question for the owner *
+            <input
+              required
+              minLength={8}
+              maxLength={200}
+              value={offerQuestion}
+              onChange={(e) => setOfferQuestion(e.target.value)}
+              placeholder="e.g., What sticker or keychain is attached to this item?"
+              className="field mt-1"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-amber-950">
+            Correct answer (stored hashed &amp; hidden) *
+            <PasswordInput
+              required
+              minLength={2}
+              maxLength={100}
+              value={offerAnswer}
+              onChange={(e) => setOfferAnswer(e.target.value)}
+              placeholder="e.g., Batman"
+              className="field mt-1"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-amber-950">
+            Short message to owner (optional — phone/email auto-hidden)
+            <textarea
+              maxLength={300}
+              rows={2}
+              value={offerNote}
+              onChange={(e) => setOfferNote(e.target.value)}
+              placeholder="e.g., Kept safely near Central Library desk."
+              className="field mt-1"
+            />
+          </label>
+          <button type="submit" disabled={busy} className="btn-accent text-xs">
+            {busy ? 'Sending offer…' : 'Send Question & Notify Owner'}
           </button>
         </form>
       )}

@@ -27,6 +27,7 @@ export type AuditAction =
   | 'claim.decision'
   | 'claim.cancelled'
   | 'claim.flagged_suspicious'
+  | 'lost_offer.created'
   | 'qr.generated'
   | 'qr.revoked'
   | 'qr.scan_failed'
