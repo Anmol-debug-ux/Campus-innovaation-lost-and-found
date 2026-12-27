@@ -82,21 +82,22 @@ export default async function HomePage() {
   return (
     <div className="wrap space-y-6 pb-12 pt-5">
       {/* HERO BENTO CANVAS WITH ARCHITECTURAL ISOMETRIC CAMPUS SKETCH */}
-      <section className="relative overflow-hidden rounded-[2rem] border border-navy/[0.06] bg-white p-6 shadow-bento sm:p-8 lg:min-h-[420px]">
-        {/* Subtle isometric campus CAD background right side */}
+      <section className="relative overflow-hidden rounded-[2rem] border border-navy/[0.06] bg-white p-5 shadow-bento sm:p-8 lg:min-h-[420px]">
+        {/* Subtle isometric campus CAD background (mobile top-right + desktop right side) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 hidden w-full opacity-95 sm:block lg:w-[76%]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-80 w-full opacity-75 sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:h-auto sm:w-full sm:opacity-95 lg:w-[76%]"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- local optimized WebP hero illustration */}
           <img
             src="/images/campus-hero-iso.webp"
             alt=""
-            className="h-full w-full object-cover object-right mix-blend-multiply"
+            className="h-full w-full object-cover object-right-top mix-blend-multiply sm:object-right"
             decoding="async"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-white via-white/70 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-white/80 via-white/25 to-transparent sm:hidden" />
+          <div className="absolute inset-0 hidden bg-gradient-to-r from-white via-white/70 to-transparent sm:block" />
+          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-white via-white/75 to-transparent sm:h-20 sm:via-transparent" />
         </div>
 
         <div className="relative z-10 grid gap-6 lg:grid-cols-12 lg:items-end">
